@@ -1,0 +1,10 @@
+build/
+.dart_tool/
+android/.gradle/
+android/app/build/
+training/venv/
+training/__pycache__/
+training/data/raw/
+training/data/processed/
+.vscode/
+.idea/
