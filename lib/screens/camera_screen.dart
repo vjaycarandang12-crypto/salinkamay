@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
+import 'package:provider/provider.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/services/camera_service.dart';
+import 'package:salinkamay/controllers/timer_controller.dart';
+import 'package:salinkamay/widgets/timer_bottom_sheet.dart';
+import 'package:salinkamay/widgets/countdown_overlay.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
@@ -50,6 +54,32 @@ class _CameraScreenState extends State<CameraScreen> {
     if (mounted) {
       setState(() {});
     }
+  }
+
+  void _handleCapture() {
+    final timerController = Provider.of<TimerController>(context, listen: false);
+    
+    if (timerController.selectedDuration == TimerDuration.off) {
+      _executeCapture();
+    } else {
+      timerController.startCountdown(
+        onFinished: () => _executeCapture(),
+      );
+    }
+  }
+
+  void _executeCapture() {
+    // Current translation logic or capture animation
+    debugPrint('Capture Executed!');
+  }
+
+  void _showTimerOptions() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => const TimerBottomSheet(),
+    );
   }
 
   @override
@@ -164,25 +194,41 @@ class _CameraScreenState extends State<CameraScreen> {
             // Blue Corner Guides
             _buildCornerGuides(),
 
-            // Top-Right: Camera Controls
             Positioned(
               top: 16,
               right: 16,
-              child: Column(
-                children: [
-                  _buildPreviewCircleButton(
-                    icon: _cameraService.isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                    onPressed: _handleToggleFlash,
-                    isActive: _cameraService.isFlashOn,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildPreviewCircleButton(
-                    icon: Icons.flip_camera_ios_rounded,
-                    onPressed: _handleToggleCamera,
-                  ),
-                ],
+              child: Consumer<TimerController>(
+                builder: (context, timerController, child) {
+                  final isCountingDown = timerController.isCountingDown;
+                  return Column(
+                    children: [
+                      _buildPreviewCircleButton(
+                        icon: _cameraService.isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                        onPressed: isCountingDown ? () {} : _handleToggleFlash,
+                        isActive: _cameraService.isFlashOn,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildPreviewCircleButton(
+                        icon: Icons.flip_camera_ios_rounded,
+                        onPressed: isCountingDown ? () {} : _handleToggleCamera,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildPreviewCircleButton(
+                        icon: timerController.selectedDuration == TimerDuration.off
+                            ? Icons.timer_outlined
+                            : Icons.timer,
+                        onPressed: isCountingDown ? () {} : _showTimerOptions,
+                        isActive: timerController.selectedDuration != TimerDuration.off,
+                        activeColor: const Color(0xFF00C853),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
+            
+            // Countdown Overlay
+            const CountdownOverlay(),
 
             // Bottom-Center: Instructions
             Positioned(
@@ -249,15 +295,27 @@ class _CameraScreenState extends State<CameraScreen> {
     );
   }
 
-  Widget _buildPreviewCircleButton({required IconData icon, required VoidCallback onPressed, bool isActive = false}) {
+  Widget _buildPreviewCircleButton({
+    required IconData icon, 
+    required VoidCallback onPressed, 
+    bool isActive = false,
+    Color? activeColor,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.black45,
         shape: BoxShape.circle,
-        border: Border.all(color: isActive ? Colors.yellow : Colors.transparent, width: 1.5),
+        border: Border.all(
+          color: isActive ? (activeColor ?? Colors.yellow) : Colors.transparent, 
+          width: 1.5
+        ),
       ),
       child: IconButton(
-        icon: Icon(icon, color: isActive ? Colors.yellow : Colors.white, size: 20),
+        icon: Icon(
+          icon, 
+          color: isActive ? (activeColor ?? Colors.yellow) : Colors.white, 
+          size: 20
+        ),
         onPressed: onPressed,
       ),
     );
@@ -310,36 +368,51 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Widget _buildMainCaptureBtn(bool isDark) {
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: () {},
-          child: Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF1565C0), width: 5),
-              boxShadow: [
-                BoxShadow(color: const Color(0xFF1565C0).withOpacity(0.2), blurRadius: 15, spreadRadius: 2),
-              ],
-            ),
-            child: Center(
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1565C0),
-                  shape: BoxShape.circle,
+    return Consumer<TimerController>(
+      builder: (context, timerController, child) {
+        final isCountingDown = timerController.isCountingDown;
+        return Column(
+          children: [
+            GestureDetector(
+              onTap: isCountingDown ? null : _handleCapture,
+              child: Opacity(
+                opacity: isCountingDown ? 0.5 : 1.0,
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF1565C0), width: 5),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF1565C0).withOpacity(0.2), blurRadius: 15, spreadRadius: 2),
+                    ],
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1565C0),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text('Capture Sign', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF1565C0))),
-      ],
+            const SizedBox(height: 8),
+            Text(
+              'Capture Sign', 
+              style: TextStyle(
+                fontSize: 14, 
+                fontWeight: FontWeight.bold, 
+                color: isDark ? Colors.white : const Color(0xFF1565C0)
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -390,21 +463,6 @@ class _CameraScreenState extends State<CameraScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                     side: const BorderSide(color: Color(0xFF1565C0)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.auto_awesome, size: 18),
-                  label: const Text('Isalin sa Pangungusap', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1565C0),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                    elevation: 0,
                   ),
                 ),
               ),
@@ -469,16 +527,11 @@ class _CameraScreenState extends State<CameraScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'AI Generated Sentence (Tagalog)',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : Colors.black54),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
               const Expanded(
                 child: Text(
-                  '"Kumusta, naghahanap ako ng trabaho."',
+                  '',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, height: 1.4),
                 ),
               ),
@@ -494,13 +547,6 @@ class _CameraScreenState extends State<CameraScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          const Text(
-            'Hinubog ng AI batay sa pagkakasunod ng mga senyas.',
-            style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
           ),
         ],
       ),

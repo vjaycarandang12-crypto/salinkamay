@@ -6,12 +6,16 @@ import 'package:salinkamay/screens/home_screen.dart';
 import 'package:salinkamay/screens/camera_screen.dart';
 import 'package:salinkamay/screens/text_to_fsl_screen.dart';
 import 'package:salinkamay/screens/settings_screen.dart';
+import 'package:salinkamay/controllers/timer_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => TimerController()),
+      ],
       child: const SalinkamayApp(),
     ),
   );
