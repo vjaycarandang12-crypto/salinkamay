@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/screens/camera_translator_screen.dart';
+import 'package:salinkamay/screens/dataset_collector_screen.dart';
 import 'package:salinkamay/screens/splash_screen.dart';
 import 'package:salinkamay/screens/home_screen.dart';
-import 'package:salinkamay/screens/camera_screen.dart';
 import 'package:salinkamay/screens/text_to_fsl_screen.dart';
 import 'package:salinkamay/screens/settings_screen.dart';
 import 'package:salinkamay/controllers/timer_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  final prefs = await SharedPreferences.getInstance();
+  final isDarkMode = prefs.getBool('isDarkMode') ?? false;
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider(isDarkMode: isDarkMode)),
         ChangeNotifierProvider(create: (_) => TimerController()),
       ],
       child: const SalinkamayApp(),
@@ -38,9 +44,10 @@ class SalinkamayApp extends StatelessWidget {
           routes: {
             '/': (context) => const SplashScreen(),
             '/home': (context) => const HomeScreen(),
-            '/camera': (context) => const CameraScreen(),
             '/text_to_fsl': (context) => const TextToFslScreen(),
             '/settings': (context) => const SettingsScreen(),
+            '/camera_translator': (context) => const CameraTranslatorScreen(),
+            '/dataset_collector': (context) => const DatasetCollectorScreen(),
           },
         );
       },

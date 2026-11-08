@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:salinkamay/utils/app_theme.dart';
-import 'package:salinkamay/widgets/gradient_button.dart';
+import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 
 class TextToFslScreen extends StatefulWidget {
@@ -14,139 +14,149 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   final TextEditingController _textController = TextEditingController();
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(80),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: isDark ? AppTheme.darkGradient : AppTheme.blueGradient,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(25),
-              bottomRight: Radius.circular(25),
-            ),
-          ),
-          child: AppBar(
-            title: const Column(
-              children: [
-                Text('Text to FSL', style: TextStyle(fontWeight: FontWeight.bold)),
-                Text('Filipino Sign Language', style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal)),
-              ],
-            ),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              onPressed: () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                } else {
-                  Navigator.pushReplacementNamed(context, '/home');
-                }
-              },
-            ),
-          ),
-        ),
+      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
+      appBar: AppHeader(
+        title: 'Text to FSL',
+        subtitle: 'Filipino Sign Language',
+        gradient: AppTheme.blueGradient,
+        onBack: () {
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          } else {
+            Navigator.pushReplacementNamed(context, '/home');
+          }
+        },
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+      body: SafeArea(
+        top: false,
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Type your message',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            // Main area: white background with separate AvatarArea & floating controls
+            Expanded(
+              child: Stack(
+                children: [
+                  const Positioned.fill(
+                    child: AvatarArea(),
+                  ),
+                  Positioned(
+                    left: 16,
+                    bottom: 4,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildControlButton(
+                          label: 'Playback speed',
+                          onPressed: () {},
+                          child: const Text(
+                            '1.0x',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildControlButton(
+                          label: 'Replay animation',
+                          onPressed: () {},
+                          child: const Icon(
+                            Icons.replay_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _textController,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black),
-              decoration: InputDecoration(
-                hintText: 'Enter text here...',
-                hintStyle: TextStyle(color: isDark ? Colors.white54 : Colors.grey),
-                fillColor: isDark ? Colors.white10 : Colors.grey[200],
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
+
+            // Text input: pill-shaped text field directly above bottom nav
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Container(
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCDCDC),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: Colors.black, width: 1.5),
                 ),
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 20),
-            
-            GradientButton(
-              text: 'Translate',
-              icon: Icons.back_hand_rounded,
-              onPressed: () {
-                // TODO: Implement text-to-sign translation logic
-              },
-            ),
-            
-            const SizedBox(height: 30),
-            const Text(
-              'FSL Video',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            
-            // Video Placeholder
-            Container(
-              height: 250,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white10 : Colors.grey[200],
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isDark ? Colors.white24 : Colors.grey[300]!),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.play_circle_fill_rounded, 
-                  size: 80, 
-                  color: isDark ? AppTheme.accentBlue.withOpacity(0.5) : Colors.grey
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 20),
-            
-            // Play/Replay Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: _buildActionButton(
-                    label: 'Play',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: () {},
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                alignment: Alignment.centerLeft,
+                child: TextField(
+                  controller: _textController,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 18,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Type here',
+                    hintStyle: TextStyle(
+                      color: Colors.black87,
+                      fontSize: 18,
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: _buildActionButton(
-                    label: 'Replay',
-                    icon: Icons.replay_rounded,
-                    onPressed: () {},
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: CustomBottomNav(currentIndex: 2),
+      bottomNavigationBar: const CustomBottomNav(currentIndex: 2),
     );
   }
 
-  Widget _buildActionButton({required String label, required IconData icon, required VoidCallback onPressed}) {
-    return ElevatedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.primaryBlue,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+  Widget _buildControlButton({
+    required String label,
+    required Widget child,
+    required VoidCallback onPressed,
+  }) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E56D0),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.black, width: 1.5),
+            ),
+            alignment: Alignment.center,
+            child: child,
+          ),
+        ),
       ),
     );
+  }
+}
+
+/// Separate composable/widget for the avatar area, containing an empty Box
+class AvatarArea extends StatelessWidget {
+  const AvatarArea({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.expand();
   }
 }

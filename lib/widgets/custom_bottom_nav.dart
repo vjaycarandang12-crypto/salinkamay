@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:salinkamay/screens/camera_translator_screen.dart';
 
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -26,11 +27,11 @@ class CustomBottomNav extends StatelessWidget {
         unselectedLabelStyle: const TextStyle(fontSize: 12),
         onTap: (index) {
           if (index == currentIndex) return;
-          
+
           String routeName = '/home';
           switch (index) {
             case 0: routeName = '/home'; break;
-            case 1: routeName = '/camera'; break;
+            case 1: routeName = '/camera_translator'; break;
             case 2: routeName = '/text_to_fsl'; break;
             case 3: routeName = '/settings'; break;
           }

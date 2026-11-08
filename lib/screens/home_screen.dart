@@ -1,3 +1,4 @@
+import 'package:salinkamay/screens/camera_translator_screen.dart';
 import 'dataset_collector_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:salinkamay/utils/app_theme.dart';
@@ -34,7 +35,7 @@ class HomeScreen extends StatelessWidget {
                       subtitle: 'Translate signs using your camera',
                       icon: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 30),
                       gradient: AppTheme.blueGradient,
-                      onTap: () => Navigator.pushNamed(context, '/camera'),
+                      onTap: () => Navigator.pushNamed(context, '/camera_translator'),
                     ),
                     HomeMenuButton(
                       title: 'Text to FSL',
@@ -58,16 +59,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 30),
                     Center(
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const DatasetCollectorScreen(),
-                            ),
-                          );
-                        },
+                        onPressed: () => Navigator.pushNamed(context, '/dataset_collector'),
                         icon: const Icon(Icons.developer_mode),
-                        label: const Text("Developer Mode"),
+                        label: const Text("Dataset Collector"),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(
