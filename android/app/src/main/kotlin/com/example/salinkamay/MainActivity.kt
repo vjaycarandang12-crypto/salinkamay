@@ -48,6 +48,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 private const val CONFIDENCE_THRESHOLD = 0.80f
+private const val CLIP_FRAMES = 200
 
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
@@ -69,6 +70,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var cameraButtonsContainer: LinearLayout
     private lateinit var flashButton: ImageButton
     private lateinit var timerButton: TextView
+    private lateinit var clipButton: TextView
     private lateinit var skeletonButton: ImageButton
     private lateinit var powerButton: ImageButton
     private lateinit var handOverlay: HandOverlayView
@@ -82,6 +84,7 @@ class MainActivity : FlutterActivity() {
 
     private val recordedFrames = mutableListOf<List<Float>>()
     private var isRecording = false
+    private var isClipMode = false
     private var isFlashOn = false
     private var isSkeletonVisible = true
     private var isCameraEnabled = true
@@ -129,18 +132,29 @@ class MainActivity : FlutterActivity() {
                 if (currentMode == "translate") updateStatusBadge(handDetected)
             }
             if (isRecording && handDetected) {
-                val frameData = FloatArray(84) { 0f }
-                for (i in landmarks.indices) {
-                    val hand = landmarks[i]
-                    val handedness = handednesses[i][0]
-                    val offset = if (handedness.categoryName() == "Left") 0 else 42
-                    for (j in hand.indices) {
-                        val landmark = hand[j]
-                        frameData[offset + (j * 2)] = landmark.x()
-                        frameData[offset + (j * 2) + 1] = landmark.y()
+                if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
+                    // Clip mode reached target frames limit
+                } else {
+                    val frameData = FloatArray(84) { 0f }
+                    for (i in landmarks.indices) {
+                        val hand = landmarks[i]
+                        val handedness = handednesses[i][0]
+                        val offset = if (handedness.categoryName() == "Left") 0 else 42
+                        for (j in hand.indices) {
+                            val landmark = hand[j]
+                            frameData[offset + (j * 2)] = landmark.x()
+                            frameData[offset + (j * 2) + 1] = landmark.y()
+                        }
+                    }
+                    recordedFrames.add(frameData.toList())
+                    if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
+                        runOnUiThread {
+                            if (isRecording) {
+                                stopActualRecording()
+                            }
+                        }
                     }
                 }
-                recordedFrames.add(frameData.toList())
             }
             if (currentMode == "translate") {
                 val handPointsList = mutableListOf<List<Map<String, Float>>>()
@@ -328,8 +342,9 @@ class MainActivity : FlutterActivity() {
                     statusBadge.visibility = View.GONE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
-                    // In record mode, show Flash and Timer
+                    // In record mode, show Flash, Timer, and CLIP
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
+                    if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
                     skeletonButton.visibility = View.GONE
                     powerButton.visibility = View.GONE
                     
@@ -341,7 +356,7 @@ class MainActivity : FlutterActivity() {
                     cameraButtonsContainer.layoutParams = btnParams
 
                     // Push label input lower to avoid overlapping with buttons
-                    val labelMarginTop = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 200f, resources.displayMetrics).toInt()
+                    val labelMarginTop = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 230f, resources.displayMetrics).toInt()
                     val labelParams = labelInput.layoutParams as FrameLayout.LayoutParams
                     labelParams.topMargin = labelMarginTop
                     labelInput.layoutParams = labelParams
@@ -353,6 +368,7 @@ class MainActivity : FlutterActivity() {
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
+                    if (::clipButton.isInitialized) clipButton.visibility = View.GONE
                     skeletonButton.visibility = View.VISIBLE
                     powerButton.visibility = View.VISIBLE
                     
@@ -510,6 +526,21 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
 
+        clipButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
+            gravity = Gravity.CENTER
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            }
+            text = "CLIP"
+            setOnClickListener { toggleClipMode() }
+            visibility = View.GONE
+        }
+
         skeletonButton = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { topMargin = marginPx }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -538,9 +569,24 @@ class MainActivity : FlutterActivity() {
         
         cameraButtonsContainer.addView(flashButton)
         cameraButtonsContainer.addView(timerButton)
+        cameraButtonsContainer.addView(clipButton)
         cameraButtonsContainer.addView(skeletonButton)
         cameraButtonsContainer.addView(powerButton)
         cameraContainer.addView(cameraButtonsContainer)
+    }
+
+    private fun toggleClipMode() {
+        isClipMode = !isClipMode
+        runOnUiThread {
+            if (::clipButton.isInitialized) {
+                clipButton.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
+                }
+            }
+        }
+        val status = if (isClipMode) "ON" else "OFF"
+        Toast.makeText(this, "Clip Mode: $status", Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleFlash() {
@@ -742,7 +788,8 @@ class MainActivity : FlutterActivity() {
         val label = labelInput.text.toString().trim().ifEmpty { "UNLABELED" }
         try {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val file = File(getExternalFilesDir(null), "${label}_$timestamp.csv")
+            val fileName = if (isClipMode) "${label}_clip_$timestamp.csv" else "${label}_$timestamp.csv"
+            val file = File(getExternalFilesDir(null), fileName)
             FileOutputStream(file).use { output ->
                 recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }

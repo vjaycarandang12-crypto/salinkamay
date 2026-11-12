@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
+import 'package:salinkamay/widgets/hand_overlay.dart';
 
 // Tuning values
 const int HOLD_FRAME_THRESHOLD = 12; // frames a sign must be held to be added
@@ -30,7 +31,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
   bool _isHandDetected = false;
   List<List<Offset>> _landmarkHands = [];
   bool _isFlashOn = false;
-  bool _isSkeletonVisible = true;
+  bool showSkeleton = true;
   bool _isCameraEnabled = true;
 
   // Recognized chips (a letter, a word, or ' ' for a space)
@@ -243,7 +244,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
   }
 
   void _toggleSkeleton() {
-    setState(() => _isSkeletonVisible = !_isSkeletonVisible);
+    setState(() => showSkeleton = !showSkeleton);
     try {
       _nativeChannel.invokeMethod('toggleSkeleton');
     } catch (e) {
@@ -367,14 +368,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
                               else
                                 Container(color: Colors.black),
 
-                              // Hand Skeleton CustomPaint Overlay
+                              // Hand Overlay
                               if (_isCameraEnabled)
                                 Positioned.fill(
-                                  child: CustomPaint(
-                                    painter: HandSkeletonPainter(
-                                      hands: _landmarkHands,
-                                      isVisible: _isSkeletonVisible,
-                                    ),
+                                  child: HandOverlay(
+                                    hands: _landmarkHands,
+                                    show: showSkeleton,
                                   ),
                                 ),
 
@@ -460,8 +459,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
                           ),
                           const SizedBox(height: 12),
                           _buildControlButton(
-                            icon: _isSkeletonVisible ? Icons.visibility : Icons.visibility_off,
-                            isActive: _isSkeletonVisible,
+                            icon: showSkeleton ? Icons.visibility : Icons.visibility_off,
+                            isActive: showSkeleton,
                             enabled: _isCameraEnabled,
                             onTap: _toggleSkeleton,
                           ),
@@ -765,52 +764,5 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
       minimumSize: const Size(0, 48),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
-  }
-}
-
-class HandSkeletonPainter extends CustomPainter {
-  final List<List<Offset>> hands;
-  final bool isVisible;
-
-  HandSkeletonPainter({required this.hands, required this.isVisible});
-
-  static const List<List<int>> connections = [
-    [0, 1], [1, 2], [2, 3], [3, 4],     // Thumb
-    [0, 5], [5, 6], [6, 7], [7, 8],     // Index
-    [0, 9], [9, 10], [10, 11], [11, 12], // Middle
-    [0, 13], [13, 14], [14, 15], [15, 16], // Ring
-    [0, 17], [17, 18], [18, 19], [19, 20], // Pinky
-    [5, 9], [9, 13], [13, 17]           // Palm
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!isVisible || hands.isEmpty) return;
-
-    final dotPaint = Paint()
-      ..color = Colors.cyan
-      ..style = PaintingStyle.fill;
-
-    final linePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0;
-
-    for (final hand in hands) {
-      final points = hand.map((p) => Offset(p.dx * size.width, p.dy * size.height)).toList();
-      for (final conn in connections) {
-        if (conn[0] < points.length && conn[1] < points.length) {
-          canvas.drawLine(points[conn[0]], points[conn[1]], linePaint);
-        }
-      }
-      for (final pt in points) {
-        canvas.drawCircle(pt, 5.0, dotPaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant HandSkeletonPainter oldDelegate) {
-    return oldDelegate.hands != hands || oldDelegate.isVisible != isVisible;
   }
 }
