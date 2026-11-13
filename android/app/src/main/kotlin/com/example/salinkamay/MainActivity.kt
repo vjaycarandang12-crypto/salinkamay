@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -34,6 +35,8 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.view.Surface
+import com.google.mediapipe.tasks.components.containers.Category
+import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -42,6 +45,7 @@ import io.flutter.view.TextureRegistry
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -49,10 +53,24 @@ import java.util.concurrent.Executors
 
 private const val CONFIDENCE_THRESHOLD = 0.80f
 private const val CLIP_FRAMES = 200
+private const val ROLLING_BUFFER_SIZE = 120
+private const val RESAMPLED_FRAMES_COUNT = 60
+private const val MOVEMENT_THRESHOLD = 0.02f
+private const val WRIST_MOVEMENT_THRESHOLD = 0.01f
+private const val IDLE_FRAME_LIMIT = 10
+private const val MIN_SEGMENT_FRAMES = 5
 
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
+
+    private val rollingBuffer = ArrayDeque<FloatArray>()
+    private val activeSegment = mutableListOf<FloatArray>()
+    private var isSegmentCollecting = false
+    private var idleFrameCounter = 0
+    private var prevHandFrame: FloatArray? = null
+    var capturedSegment: List<FloatArray>? = null
+        private set
     private val CAMERA_PERMISSION_REQUEST_CODE = 100
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var viewFinder: PreviewView
@@ -68,6 +86,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var cameraButtonsContainer: LinearLayout
+    private lateinit var datasetButton: TextView
     private lateinit var flashButton: ImageButton
     private lateinit var timerButton: TextView
     private lateinit var clipButton: TextView
@@ -135,17 +154,7 @@ class MainActivity : FlutterActivity() {
                 if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
                     // Clip mode reached target frames limit
                 } else {
-                    val frameData = FloatArray(84) { 0f }
-                    for (i in landmarks.indices) {
-                        val hand = landmarks[i]
-                        val handedness = handednesses[i][0]
-                        val offset = if (handedness.categoryName() == "Left") 0 else 42
-                        for (j in hand.indices) {
-                            val landmark = hand[j]
-                            frameData[offset + (j * 2)] = landmark.x()
-                            frameData[offset + (j * 2) + 1] = landmark.y()
-                        }
-                    }
+                    val frameData = normalizeHandLandmarks(landmarks, handednesses)
                     recordedFrames.add(frameData.toList())
                     if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
                         runOnUiThread {
@@ -157,6 +166,50 @@ class MainActivity : FlutterActivity() {
                 }
             }
             if (currentMode == "translate") {
+                val frameData = normalizeHandLandmarks(landmarks, handednesses)
+
+                // 1. Maintain 120-frame rolling buffer ONLY when hand is detected
+                if (handDetected) {
+                    rollingBuffer.addLast(frameData)
+                    if (rollingBuffer.size > ROLLING_BUFFER_SIZE) {
+                        rollingBuffer.removeFirst()
+                    }
+                }
+
+                // 2. Start/stop dynamic segment movement detection
+                if (handDetected) {
+                    val isMoving = if (prevHandFrame != null) calculateHandMovement(prevHandFrame!!, frameData) else false
+                    prevHandFrame = frameData
+
+                    if (!isSegmentCollecting) {
+                        if (isMoving) {
+                            isSegmentCollecting = true
+                            idleFrameCounter = 0
+                            activeSegment.clear()
+                            val preRollCount = minOf(5, rollingBuffer.size)
+                            val bufferList = rollingBuffer.toList()
+                            for (k in (bufferList.size - preRollCount) until bufferList.size) {
+                                activeSegment.add(bufferList[k])
+                            }
+                        }
+                    } else {
+                        activeSegment.add(frameData)
+                        if (!isMoving) {
+                            idleFrameCounter++
+                            if (idleFrameCounter >= IDLE_FRAME_LIMIT) {
+                                finishSegment(idleFramesToTrim = idleFrameCounter)
+                            }
+                        } else {
+                            idleFrameCounter = 0
+                        }
+                    }
+                } else {
+                    prevHandFrame = null
+                    if (isSegmentCollecting) {
+                        finishSegment(idleFramesToTrim = idleFrameCounter)
+                    }
+                }
+
                 val handPointsList = mutableListOf<List<Map<String, Float>>>()
                 for (i in landmarks.indices) {
                     val handPoints = landmarks[i].map { landmark ->
@@ -175,21 +228,7 @@ class MainActivity : FlutterActivity() {
 
                 if (handDetected) {
                     try {
-                        val frameData = FloatArray(84) { 0f }
-                        for (i in landmarks.indices) {
-                            val hand = landmarks[i]
-                            val handednessList = handednesses.getOrNull(i)
-                            val handedness = handednessList?.getOrNull(0)
-                            val offset = if (handedness?.categoryName() == "Left") 0 else 42
-                            for (j in hand.indices) {
-                                if (j < 21) {
-                                    val landmark = hand[j]
-                                    frameData[offset + (j * 2)] = landmark.x()
-                                    frameData[offset + (j * 2) + 1] = landmark.y()
-                                }
-                            }
-                        }
-                        signClassifier?.classify(frameData)?.let { (letter, confidence) ->
+                        signClassifier?.classify(frameData.copyOfRange(0, 84))?.let { (letter, confidence) ->
                             runOnUiThread {
                                 if (confidence >= CONFIDENCE_THRESHOLD) {
                                     Log.d("MainActivity", "Predicted: $letter ($confidence)")
@@ -210,6 +249,148 @@ class MainActivity : FlutterActivity() {
             }
         }
         cameraExecutor = Executors.newSingleThreadExecutor()
+    }
+
+    private fun normalizeHandLandmarks(
+        landmarks: List<List<NormalizedLandmark>>,
+        handednesses: List<List<Category>>
+    ): FloatArray {
+        val frameData = FloatArray(88) { 0f }
+        for (i in landmarks.indices) {
+            val hand = landmarks[i]
+            if (hand.isEmpty()) continue
+            val handednessList = handednesses.getOrNull(i)
+            val handedness = handednessList?.getOrNull(0)
+            val isLeft = handedness?.categoryName() == "Left"
+            val offset = if (isLeft) 0 else 42
+            val wristOffset = if (isLeft) 84 else 86
+
+            val wristX = hand[0].x()
+            val wristY = hand[0].y()
+
+            var rx = wristX
+            var ry = wristY
+            when (lastRotationDegrees) {
+                90 -> { rx = 1.0f - wristY; ry = wristX }
+                270 -> { rx = wristY; ry = 1.0f - wristX }
+                180 -> { rx = 1.0f - wristX; ry = 1.0f - wristY }
+            }
+            val finalWristX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) (1.0f - rx) else rx
+            val finalWristY = ry
+
+            frameData[wristOffset] = finalWristX
+            frameData[wristOffset + 1] = finalWristY
+
+            val mcpX = if (hand.size > 9) hand[9].x() else wristX
+            val mcpY = if (hand.size > 9) hand[9].y() else wristY
+
+            val dx = mcpX - wristX
+            val dy = mcpY - wristY
+            val distance = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            val scale = if (distance > 1e-6f) distance else 1.0f
+
+            val numLandmarks = minOf(21, hand.size)
+            for (j in 0 until numLandmarks) {
+                val landmark = hand[j]
+                frameData[offset + (j * 2)] = (landmark.x() - wristX) / scale
+                frameData[offset + (j * 2) + 1] = (landmark.y() - wristY) / scale
+            }
+        }
+        return frameData
+    }
+
+    private fun calculateHandMovement(prev: FloatArray, curr: FloatArray): Boolean {
+        var totalLandmarkDist = 0f
+        var landmarkCount = 0
+        for (i in 0 until 84 step 2) {
+            val dx = curr[i] - prev[i]
+            val dy = curr[i + 1] - prev[i + 1]
+            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            totalLandmarkDist += dist
+            landmarkCount++
+        }
+        val avgLandmarkMovement = if (landmarkCount > 0) totalLandmarkDist / landmarkCount else 0f
+
+        var maxWristDisplacement = 0f
+
+        val leftPrevPresent = prev[84] != 0f || prev[85] != 0f
+        val leftCurrPresent = curr[84] != 0f || curr[85] != 0f
+        if (leftPrevPresent && leftCurrPresent) {
+            val dx = curr[84] - prev[84]
+            val dy = curr[85] - prev[85]
+            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            if (dist > maxWristDisplacement) {
+                maxWristDisplacement = dist
+            }
+        }
+
+        val rightPrevPresent = prev[86] != 0f || prev[87] != 0f
+        val rightCurrPresent = curr[86] != 0f || curr[87] != 0f
+        if (rightPrevPresent && rightCurrPresent) {
+            val dx = curr[86] - prev[86]
+            val dy = curr[87] - prev[87]
+            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+            if (dist > maxWristDisplacement) {
+                maxWristDisplacement = dist
+            }
+        }
+
+        val landmarkExceeded = avgLandmarkMovement > MOVEMENT_THRESHOLD
+        val wristExceeded = maxWristDisplacement > WRIST_MOVEMENT_THRESHOLD
+
+        return landmarkExceeded || wristExceeded
+    }
+
+    private fun finishSegment(idleFramesToTrim: Int) {
+        isSegmentCollecting = false
+        val trimCount = minOf(idleFramesToTrim, activeSegment.size)
+        val trimmedSegment = if (trimCount > 0) {
+            activeSegment.subList(0, activeSegment.size - trimCount).toList()
+        } else {
+            activeSegment.toList()
+        }
+        activeSegment.clear()
+        idleFrameCounter = 0
+
+        val originalLength = trimmedSegment.size
+        if (originalLength < MIN_SEGMENT_FRAMES) {
+            return
+        }
+
+        val resampled = resampleSegment(trimmedSegment, RESAMPLED_FRAMES_COUNT)
+        capturedSegment = resampled
+
+        Log.d("MainActivity", "Segment captured: $originalLength frames")
+        runOnUiThread {
+            Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun resampleSegment(segment: List<FloatArray>, targetLength: Int): List<FloatArray> {
+        val n = segment.size
+        if (n == 0) return emptyList()
+        if (n == 1) {
+            return List(targetLength) { segment[0].clone() }
+        }
+        val featureSize = segment[0].size
+        val result = ArrayList<FloatArray>(targetLength)
+
+        for (i in 0 until targetLength) {
+            val position = i.toFloat() * (n - 1) / (targetLength - 1).toFloat()
+            val idx0 = position.toInt().coerceIn(0, n - 1)
+            val idx1 = (idx0 + 1).coerceIn(0, n - 1)
+            val alpha = position - idx0
+
+            val interpolated = FloatArray(featureSize)
+            val frame0 = segment[idx0]
+            val frame1 = segment[idx1]
+
+            for (k in 0 until featureSize) {
+                interpolated[k] = (1f - alpha) * frame0[k] + alpha * frame1[k]
+            }
+            result.add(interpolated)
+        }
+        return result
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -330,6 +511,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun openDatasetManager() {
+        runOnUiThread {
+            stopCamera()
+            if (::cameraContainer.isInitialized) {
+                cameraContainer.visibility = View.GONE
+            }
+            flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
+                MethodChannel(messenger, CHANNEL).invokeMethod("openDatasetManager", null)
+            }
+        }
+    }
+
     private fun setCameraMode(mode: String) {
         currentMode = mode
         runOnUiThread {
@@ -342,7 +535,8 @@ class MainActivity : FlutterActivity() {
                     statusBadge.visibility = View.GONE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
-                    // In record mode, show Flash, Timer, and CLIP
+                    // In record mode, show DATA, Flash, Timer, and CLIP
+                    if (::datasetButton.isInitialized) datasetButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
                     skeletonButton.visibility = View.GONE
@@ -367,6 +561,7 @@ class MainActivity : FlutterActivity() {
                     statusBadge.visibility = View.VISIBLE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
+                    if (::datasetButton.isInitialized) datasetButton.visibility = View.GONE
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
                     if (::clipButton.isInitialized) clipButton.visibility = View.GONE
                     skeletonButton.visibility = View.VISIBLE
@@ -498,8 +693,30 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
         
+        val topRowContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = marginPx
+            }
+        }
+
+        datasetButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { rightMargin = marginPx }
+            gravity = Gravity.CENTER
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x66000000)
+            }
+            text = "DATA"
+            setOnClickListener { openDatasetManager() }
+            visibility = View.GONE
+        }
+
         flashButton = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
             background = GradientDrawable().apply {
@@ -510,6 +727,9 @@ class MainActivity : FlutterActivity() {
             if (resId != 0) setImageResource(resId)
             setOnClickListener { toggleFlash() }
         }
+
+        topRowContainer.addView(datasetButton)
+        topRowContainer.addView(flashButton)
 
         timerButton = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
@@ -567,7 +787,7 @@ class MainActivity : FlutterActivity() {
             setOnClickListener { toggleCameraActiveState() }
         }
         
-        cameraButtonsContainer.addView(flashButton)
+        cameraButtonsContainer.addView(topRowContainer)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
         cameraButtonsContainer.addView(skeletonButton)
@@ -649,7 +869,9 @@ class MainActivity : FlutterActivity() {
                 }
                 if (::flashButton.isInitialized) {
                     flashButton.alpha = 1.0f; skeletonButton.alpha = 1.0f
+                    if (::datasetButton.isInitialized) datasetButton.alpha = 1.0f
                     flashButton.isEnabled = true; skeletonButton.isEnabled = true
+                    if (::datasetButton.isInitialized) datasetButton.isEnabled = true
                     powerButton.background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(0xFF2B6BFF.toInt())
@@ -664,7 +886,9 @@ class MainActivity : FlutterActivity() {
                 }
                 if (::flashButton.isInitialized) {
                     flashButton.alpha = 0.5f; skeletonButton.alpha = 0.5f
+                    if (::datasetButton.isInitialized) datasetButton.alpha = 0.5f
                     flashButton.isEnabled = false; skeletonButton.isEnabled = false
+                    if (::datasetButton.isInitialized) datasetButton.isEnabled = false
                     powerButton.background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(0x66000000)
@@ -868,9 +1092,25 @@ class MainActivity : FlutterActivity() {
         private var imageWidth = 0; private var imageHeight = 0; private var rotationDegrees = 0
         var isFrontCamera = true
         var isSkeletonVisible = true
+
+        private data class TrailPoint(val x: Float, val y: Float, val ms: Long)
+
+        private val tips = listOf(4, 8, 12, 16, 20)
+        private val trailMs = 1000L
+        private val historyLength = 18
+
+        private val trailHistory = mutableMapOf<Int, MutableMap<Int, MutableList<TrailPoint>>>()
+
         private val dotPaint = Paint().apply { color = Color.CYAN; style = Paint.Style.FILL; isAntiAlias = true }
         private val linePaint = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f; isAntiAlias = true }
         private val textPaint = Paint().apply { color = Color.YELLOW; textSize = 48f; isAntiAlias = true; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+        private val trailPaint = Paint().apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            isAntiAlias = true
+        }
+
         private val connections = listOf(
             Pair(0, 1), Pair(1, 2), Pair(2, 3), Pair(3, 4), // Thumb
             Pair(0, 5), Pair(5, 6), Pair(6, 7), Pair(7, 8), // Index
@@ -879,14 +1119,34 @@ class MainActivity : FlutterActivity() {
             Pair(0, 17), Pair(17, 18), Pair(18, 19), Pair(19, 20), // Pinky
             Pair(5, 9), Pair(9, 13), Pair(13, 17) // Palm
         )
-        fun updateData(newData: List<Pair<List<Pair<Float, Float>>, String>>, imgWidth: Int, imgHeight: Int, rotation: Int) { handData = newData; imageWidth = imgWidth; imageHeight = imgHeight; rotationDegrees = rotation; invalidate() }
+
+        fun updateData(newData: List<Pair<List<Pair<Float, Float>>, String>>, imgWidth: Int, imgHeight: Int, rotation: Int) {
+            handData = newData
+            imageWidth = imgWidth
+            imageHeight = imgHeight
+            rotationDegrees = rotation
+            if (!isSkeletonVisible || handData.isEmpty()) {
+                trailHistory.clear()
+            }
+            invalidate()
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             if (!isSkeletonVisible || imageWidth == 0 || imageHeight == 0) return
-            val scale = Math.max(width.toFloat() / (if (rotationDegrees % 180 != 0) imageHeight else imageWidth), height.toFloat() / (if (rotationDegrees % 180 != 0) imageWidth else imageHeight))
+
+            val scale = Math.max(
+                width.toFloat() / (if (rotationDegrees % 180 != 0) imageHeight else imageWidth),
+                height.toFloat() / (if (rotationDegrees % 180 != 0) imageWidth else imageHeight)
+            )
             val sW = (if (rotationDegrees % 180 != 0) imageHeight else imageWidth) * scale
             val sH = (if (rotationDegrees % 180 != 0) imageWidth else imageHeight) * scale
-            val oX = (width - sW) / 2f; val oY = (height - sH) / 2f
+            val oX = (width - sW) / 2f
+            val oY = (height - sH) / 2f
+
+            val nowMs = System.currentTimeMillis()
+
+            val allPixelPoints = mutableListOf<List<Pair<Float, Float>>>()
             for (hand in handData) {
                 val pixelPoints = hand.first.map { p ->
                     var rx = p.first; var ry = p.second
@@ -898,9 +1158,96 @@ class MainActivity : FlutterActivity() {
                     val finalX = if (isFrontCamera) (1.0f - rx) else rx
                     Pair(finalX * sW + oX, ry * sH + oY)
                 }
+                allPixelPoints.add(pixelPoints)
+            }
+
+            for (h in 0 until 2) {
+                if (h < allPixelPoints.size && allPixelPoints[h].size == 21) {
+                    val pixelPoints = allPixelPoints[h]
+                    val handMap = trailHistory.getOrPut(h) { mutableMapOf() }
+                    for (tipIdx in tips) {
+                        val list = handMap.getOrPut(tipIdx) { mutableListOf() }
+                        val tipPt = pixelPoints[tipIdx]
+                        list.add(TrailPoint(tipPt.first, tipPt.second, nowMs))
+
+                        list.removeAll { nowMs - it.ms > trailMs }
+                        while (list.size > historyLength) {
+                            list.removeAt(0)
+                        }
+                    }
+                } else {
+                    trailHistory.remove(h)
+                }
+            }
+
+            // 1. Draw fingertip trails
+            for (h in 0 until 2) {
+                val handMap = trailHistory[h] ?: continue
+                for (tipIdx in tips) {
+                    val pts = handMap[tipIdx] ?: continue
+                    val valid = pts.filter { nowMs - it.ms <= trailMs }
+                    val n = valid.size
+                    if (n < 2) continue
+
+                    if (n == 2) {
+                        val age = ((nowMs - valid[1].ms).toFloat() / trailMs).coerceIn(0f, 1f)
+                        val alpha = Math.pow((1.0 - age), 1.5).toFloat()
+                        if (alpha >= 0.03f) {
+                            val strokeW = 1.0f + 3.0f * (1.0f - age)
+                            trailPaint.strokeWidth = strokeW
+                            val alphaInt = (alpha.coerceIn(0f, 1f) * 255).toInt()
+                            trailPaint.color = Color.argb(alphaInt, 255, 255, 255)
+
+                            canvas.drawLine(valid[0].x, valid[0].y, valid[1].x, valid[1].y, trailPaint)
+                        }
+                    } else {
+                        val midX = FloatArray(n - 1)
+                        val midY = FloatArray(n - 1)
+                        for (i in 0 until n - 1) {
+                            midX[i] = (valid[i].x + valid[i + 1].x) / 2f
+                            midY[i] = (valid[i].y + valid[i + 1].y) / 2f
+                        }
+
+                        val numSegments = n - 1
+                        for (k in 0 until numSegments) {
+                            val segTime = valid[k + 1].ms
+                            val age = ((nowMs - segTime).toFloat() / trailMs).coerceIn(0f, 1f)
+                            val alpha = Math.pow((1.0 - age), 1.5).toFloat()
+                            if (alpha < 0.03f) continue
+
+                            val strokeW = 1.0f + 3.0f * (1.0f - age)
+                            trailPaint.strokeWidth = strokeW
+                            val alphaInt = (alpha.coerceIn(0f, 1f) * 255).toInt()
+                            trailPaint.color = Color.argb(alphaInt, 255, 255, 255)
+
+                            val path = Path()
+                            if (k == 0) {
+                                path.moveTo(valid[0].x, valid[0].y)
+                                path.lineTo(midX[0], midY[0])
+                            } else if (k == numSegments - 1) {
+                                path.moveTo(midX[k - 1], midY[k - 1])
+                                path.lineTo(valid[n - 1].x, valid[n - 1].y)
+                            } else {
+                                path.moveTo(midX[k - 1], midY[k - 1])
+                                path.quadTo(valid[k].x, valid[k].y, midX[k], midY[k])
+                            }
+                            canvas.drawPath(path, trailPaint)
+                        }
+                    }
+                }
+            }
+
+            // 2. Draw skeleton lines, joint dots, and labels
+            for (i in handData.indices) {
+                val hand = handData[i]
+                val pixelPoints = allPixelPoints[i]
                 for (conn in connections) {
                     if (conn.first < pixelPoints.size && conn.second < pixelPoints.size) {
-                        canvas.drawLine(pixelPoints[conn.first].first, pixelPoints[conn.first].second, pixelPoints[conn.second].first, pixelPoints[conn.second].second, linePaint)
+                        canvas.drawLine(
+                            pixelPoints[conn.first].first, pixelPoints[conn.first].second,
+                            pixelPoints[conn.second].first, pixelPoints[conn.second].second,
+                            linePaint
+                        )
                     }
                 }
                 for (point in pixelPoints) canvas.drawCircle(point.first, point.second, 8f, dotPaint)

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/timer_controller.dart';
 import '../widgets/timer_bottom_sheet.dart';
+import 'dataset_manager_screen.dart';
 
 class DatasetCollectorScreen extends StatefulWidget {
   const DatasetCollectorScreen({super.key});
@@ -18,6 +19,24 @@ class _DatasetCollectorScreenState extends State<DatasetCollectorScreen> {
   @override
   void initState() {
     super.initState();
+    _nativeChannel.setMethodCallHandler((call) async {
+      if (call.method == 'openDatasetManager') {
+        if (mounted) {
+          await _hideNativeCamera();
+          if (mounted) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const DatasetManagerScreen(),
+              ),
+            );
+          }
+          if (mounted) {
+            await _activateNativeRecordingUI();
+          }
+        }
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _activateNativeRecordingUI();
     });
@@ -56,6 +75,11 @@ class _DatasetCollectorScreenState extends State<DatasetCollectorScreen> {
   Future<void> _hideNativeCamera() async {
     try {
       await _nativeChannel.invokeMethod('hideCamera');
+      if (mounted) {
+        setState(() {
+          _isNativeCameraActive = false;
+        });
+      }
     } on PlatformException catch (e) {
       debugPrint("Failed to hide native camera: '${e.message}'.");
     }

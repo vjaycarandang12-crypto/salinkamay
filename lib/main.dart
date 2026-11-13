@@ -10,6 +10,8 @@ import 'package:salinkamay/screens/settings_screen.dart';
 import 'package:salinkamay/controllers/timer_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:salinkamay/screens/dataset_manager_screen.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -48,6 +50,7 @@ class SalinkamayApp extends StatelessWidget {
             '/settings': (context) => const SettingsScreen(),
             '/camera_translator': (context) => const CameraTranslatorScreen(),
             '/dataset_collector': (context) => const DatasetCollectorScreen(),
+            '/dataset_manager': (context) => const DatasetManagerScreen(),
           },
         );
       },
