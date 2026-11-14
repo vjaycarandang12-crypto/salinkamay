@@ -128,7 +128,27 @@ class _HandPainter extends CustomPainter {
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
-    // 1. Draw fingertip trails (short segments with smooth quadratic curves, faded alpha, tapered width)
+    // Paints for starry bones and joints
+    final bonePaint = Paint()
+      ..color = const Color(0x99FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    final dotCorePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    final dotGlowPaint = Paint()
+      ..color = const Color(0x66FFF0F5)
+      ..style = PaintingStyle.fill
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0)
+      ..isAntiAlias = true;
+
+    // 1. Draw fingertip trails with starry dots
     for (int h = 0; h < hist.length; h++) {
       final tipMap = hist[h];
       if (tipMap.isEmpty) continue;
@@ -148,8 +168,8 @@ class _HandPainter extends CustomPainter {
           final age = ((nowMs - valid[1].ms) / trailMs).clamp(0.0, 1.0);
           final alpha = math.pow(1.0 - age, 1.5).toDouble();
           if (alpha >= 0.03) {
-            final width = 1.0 + 3.0 * (1.0 - age);
-            final paint = Paint()
+            final width = 1.0 + 2.5 * (1.0 - age);
+            final trailLinePaint = Paint()
               ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0))
               ..style = PaintingStyle.stroke
               ..strokeWidth = width
@@ -160,10 +180,9 @@ class _HandPainter extends CustomPainter {
               ..moveTo(screenPoints[0].dx, screenPoints[0].dy)
               ..lineTo(screenPoints[1].dx, screenPoints[1].dy);
 
-            canvas.drawPath(path, paint);
+            canvas.drawPath(path, trailLinePaint);
           }
         } else {
-          // Compute midpoints between consecutive points for smooth quadratic curve
           final midpoints = <Offset>[];
           for (int i = 0; i < n - 1; i++) {
             midpoints.add(Offset(
@@ -174,15 +193,15 @@ class _HandPainter extends CustomPainter {
 
           final numSegments = n - 1;
           for (int k = 0; k < numSegments; k++) {
-            final segTime = valid[k + 1].ms; // timestamp at end of segment
+            final segTime = valid[k + 1].ms;
             final age = ((nowMs - segTime) / trailMs).clamp(0.0, 1.0);
             final alpha = math.pow(1.0 - age, 1.5).toDouble();
 
             if (alpha < 0.03) continue;
 
-            final width = 1.0 + 3.0 * (1.0 - age);
+            final width = 1.0 + 2.5 * (1.0 - age);
 
-            final paint = Paint()
+            final trailLinePaint = Paint()
               ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0))
               ..style = PaintingStyle.stroke
               ..strokeWidth = width
@@ -206,27 +225,54 @@ class _HandPainter extends CustomPainter {
               );
             }
 
-            canvas.drawPath(segmentPath, paint);
+            canvas.drawPath(segmentPath, trailLinePaint);
           }
+        }
+
+        // Draw starry dots along trail
+        for (int i = 0; i < n; i++) {
+          final age = ((nowMs - valid[i].ms) / trailMs).clamp(0.0, 1.0);
+          final alpha = math.pow(1.0 - age, 1.5).toDouble();
+          if (alpha < 0.03) continue;
+
+          final trailGlow = Paint()
+            ..color = const Color(0xFFFFF0F5).withOpacity((0.4 * alpha).clamp(0.0, 1.0))
+            ..style = PaintingStyle.fill
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0)
+            ..isAntiAlias = true;
+
+          final trailCore = Paint()
+            ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0))
+            ..style = PaintingStyle.fill
+            ..isAntiAlias = true;
+
+          final glowR = 6.0 * (1.0 - 0.4 * age);
+          final coreR = 3.0 * (1.0 - 0.4 * age);
+
+          canvas.drawCircle(screenPoints[i], glowR, trailGlow);
+          canvas.drawCircle(screenPoints[i], coreR, trailCore);
         }
       }
     }
 
-    // 2. Skeleton & dots from latest frame of hands
-    final bonePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-    final dotPaint = Paint()..color = const Color(0xFF1E88E5);
-
+    // 2. Starry skeleton & joint dots for current frame hands
     for (final hand in hands) {
       if (hand.length != 21) continue;
 
+      // Draw bone lines
       for (final b in _bones) {
         canvas.drawLine(p(hand[b[0]]), p(hand[b[1]]), bonePaint);
       }
-      for (final pt in hand) {
-        canvas.drawCircle(p(pt), 5, dotPaint);
+
+      // Draw starry joint dots
+      for (int i = 0; i < hand.length; i++) {
+        final screenPt = p(hand[i]);
+        final isTip = _tips.contains(i);
+        final glowRadius = isTip ? 7.0 : 6.0;
+        final coreRadius = isTip ? 3.5 : 2.5;
+
+        canvas.drawCircle(screenPt, glowRadius, dotGlowPaint);
+        canvas.drawCircle(screenPt, coreRadius, dotCorePaint);
       }
     }
   }

@@ -28,7 +28,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   bool _isNativeCameraActive = false;
   int? _textureId;
 
-  late final AnimationController _faceScanController;
   late final AnimationController _faceFadeController;
 
   // Controls state
@@ -62,10 +61,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   @override
   void initState() {
     super.initState();
-    _faceScanController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    );
     _faceFadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -247,25 +242,14 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               });
 
               if (hasFace) {
-                if (!hadFace) {
-                  _faceFadeController.forward(from: 0.0);
-                }
-                if (!_faceScanController.isAnimating) {
-                  _faceScanController.repeat();
+                if (_faceFadeController.status != AnimationStatus.forward &&
+                    _faceFadeController.status != AnimationStatus.completed) {
+                  _faceFadeController.forward();
                 }
               } else {
-                if (hadFace) {
-                  _faceFadeController.reverse().then((_) {
-                    if (mounted &&
-                        (_landmarkFace.isEmpty ||
-                            _faceExpression == "None")) {
-                      _faceScanController.stop();
-                      _faceScanController.reset();
-                    }
-                  });
-                } else if (!_faceFadeController.isAnimating) {
-                  _faceScanController.stop();
-                  _faceScanController.reset();
+                if (_faceFadeController.status != AnimationStatus.reverse &&
+                    _faceFadeController.status != AnimationStatus.dismissed) {
+                  _faceFadeController.reverse();
                 }
               }
 
@@ -414,8 +398,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                               if (!_showFace) {
                                 _landmarkFace = [];
                                 _faceExpression = "None";
-                                _faceScanController.stop();
-                                _faceScanController.reset();
                               }
                             });
                             setMenuState(() {});
@@ -501,7 +483,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   @override
   void dispose() {
-    _faceScanController.dispose();
     _faceFadeController.dispose();
     _tts.stop();
     _scrollController.dispose();
@@ -565,7 +546,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                                   showSkeleton &&
                                   _showFace &&
                                   (_landmarkFace.isNotEmpty ||
-                                      _faceFadeController.isAnimating) &&
+                                      _faceFadeController.isAnimating ||
+                                      _faceFadeController.value > 0.0) &&
                                   _faceExpression != "None")
                                 Positioned.fill(
                                   child: IgnorePointer(
@@ -574,12 +556,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                                         showSkeleton: showSkeleton && _showFace,
                                         facePoints: _landmarkFace,
                                         expression: _faceExpression,
-                                        scanValue: _faceScanController.value,
                                         fadeOpacity: _faceFadeController.value,
-                                        repaint: Listenable.merge([
-                                          _faceScanController,
-                                          _faceFadeController,
-                                        ]),
+                                        repaint: _faceFadeController,
                                       ),
                                     ),
                                   ),
@@ -1096,7 +1074,6 @@ class _FaceOverlayPainter extends CustomPainter {
   final bool showSkeleton;
   final List<Offset> facePoints;
   final String expression;
-  final double scanValue;
   final double fadeOpacity;
   final bool mirror;
 
@@ -1104,7 +1081,6 @@ class _FaceOverlayPainter extends CustomPainter {
     required this.showSkeleton,
     required this.facePoints,
     required this.expression,
-    required this.scanValue,
     required this.fadeOpacity,
     this.mirror = false,
     required Listenable repaint,
@@ -1146,42 +1122,17 @@ class _FaceOverlayPainter extends CustomPainter {
       return;
     }
 
-    final boxHeight = maxY - minY;
-    final scanY = minY + (scanValue * boxHeight);
+    // 1. Draw face dots
+    final dotPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
 
-    // 1. Draw face dots with scanning fade effect
     for (final pt in mappedPoints) {
-      final px = pt.dx;
-      final py = pt.dy;
-
-      double dotAlpha = 0.20;
-      if (boxHeight > 0) {
-        final d = scanY - py;
-        final fadeZone = 0.15 * boxHeight;
-        if (d >= 0 && d <= fadeZone) {
-          final fraction = d / fadeZone;
-          dotAlpha = 1.0 - (0.80 * fraction);
-        }
-      }
-
-      final finalDotAlpha = (dotAlpha * fadeOpacity).clamp(0.0, 1.0);
-      final dotPaint = Paint()
-        ..color = Colors.white.withOpacity(finalDotAlpha)
-        ..style = PaintingStyle.fill;
-
-      canvas.drawCircle(Offset(px, py), 1.5, dotPaint);
+      canvas.drawCircle(pt, 1.0, dotPaint);
     }
 
-    // 2. Thin cyan horizontal line at scan position across box width
-    if (boxHeight > 0) {
-      final cyanLinePaint = Paint()
-        ..color = Colors.cyan.withOpacity(fadeOpacity.clamp(0.0, 1.0))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      canvas.drawLine(Offset(minX, scanY), Offset(maxX, scanY), cyanLinePaint);
-    }
-
-    // 3. Thin white box
+    // 2. Thin white box
     final boxPaint = Paint()
       ..color = Colors.white.withOpacity(fadeOpacity.clamp(0.0, 1.0))
       ..style = PaintingStyle.stroke
@@ -1189,7 +1140,7 @@ class _FaceOverlayPainter extends CustomPainter {
     final rect = Rect.fromLTRB(minX, minY, maxX, maxY);
     canvas.drawRect(rect, boxPaint);
 
-    // 4. Expression label tag at top-right
+    // 3. Expression label tag at top-right
     final textPainter = TextPainter(
       text: TextSpan(
         text: expression,
@@ -1234,7 +1185,6 @@ class _FaceOverlayPainter extends CustomPainter {
     return oldDelegate.showSkeleton != showSkeleton ||
         oldDelegate.facePoints != facePoints ||
         oldDelegate.expression != expression ||
-        oldDelegate.scanValue != scanValue ||
         oldDelegate.fadeOpacity != fadeOpacity ||
         oldDelegate.mirror != mirror;
   }

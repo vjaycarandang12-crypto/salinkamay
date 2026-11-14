@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val QUESTION_BROW_UP = 0.35f
 private const val HAPPY_SMILE = 0.25f
@@ -21,6 +23,8 @@ class FaceExpressionHelper(
 
     private var faceLandmarker: FaceLandmarker? = null
     private val recentLabels = ArrayDeque<String>()
+    private val isBusy = AtomicBoolean(false)
+    @Volatile private var lastDetectTimeMs = 0L
 
     var currentLabel: String = "None"
         private set
@@ -39,34 +43,51 @@ class FaceExpressionHelper(
     }
 
     private fun setupFaceLandmarker() {
-        val baseOptions = BaseOptions.builder()
+        val baseOptionsBuilder = BaseOptions.builder()
             .setModelAssetPath("face_landmarker.task")
-            .build()
 
-        val options = FaceLandmarker.FaceLandmarkerOptions.builder()
-            .setBaseOptions(baseOptions)
+        try {
+            baseOptionsBuilder.setDelegate(Delegate.GPU)
+        } catch (e: Exception) {
+            Log.w("FaceExpressionHelper", "GPU delegate unavailable, falling back to CPU", e)
+            baseOptionsBuilder.setDelegate(Delegate.CPU)
+        }
+
+        val optionsBuilder = FaceLandmarker.FaceLandmarkerOptions.builder()
+            .setBaseOptions(baseOptionsBuilder.build())
+            .setNumFaces(1)
             .setOutputFaceBlendshapes(true)
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setResultListener { result, _ ->
+                isBusy.set(false)
                 logBlendshapes(result)
                 onResults?.invoke(result)
             }
             .setErrorListener { error ->
+                isBusy.set(false)
                 Log.e("FaceExpressionHelper", "FaceLandmarker error: ${error.message}")
             }
-            .build()
 
         try {
-            faceLandmarker = FaceLandmarker.createFromOptions(context, options)
+            faceLandmarker = FaceLandmarker.createFromOptions(context, optionsBuilder.build())
             isInitialized = true
             Log.i("FaceExpressionHelper", "FaceLandmarker initialized successfully.")
         } catch (e: Exception) {
-            isInitialized = false
-            Log.e(
-                "FaceExpressionHelper",
-                "Face Landmarker failed to initialize: ${e.message}. Ensure 'face_landmarker.task' is present in assets/",
-                e
-            )
+            Log.w("FaceExpressionHelper", "FaceLandmarker failed with GPU delegate, retrying with CPU", e)
+            try {
+                baseOptionsBuilder.setDelegate(Delegate.CPU)
+                optionsBuilder.setBaseOptions(baseOptionsBuilder.build())
+                faceLandmarker = FaceLandmarker.createFromOptions(context, optionsBuilder.build())
+                isInitialized = true
+                Log.i("FaceExpressionHelper", "FaceLandmarker initialized successfully with CPU.")
+            } catch (e2: Exception) {
+                isInitialized = false
+                Log.e(
+                    "FaceExpressionHelper",
+                    "Face Landmarker failed to initialize: ${e2.message}. Ensure 'face_landmarker.task' is present in assets/",
+                    e2
+                )
+            }
         }
     }
 
@@ -145,10 +166,19 @@ class FaceExpressionHelper(
 
     fun detect(bitmap: Bitmap, timestampMs: Long) {
         if (!isInitialized || faceLandmarker == null) return
+        val now = System.currentTimeMillis()
+        if (isBusy.get() && (now - lastDetectTimeMs > 1000)) {
+            isBusy.set(false)
+        }
+        if (!isBusy.compareAndSet(false, true)) {
+            return
+        }
+        lastDetectTimeMs = now
         try {
             val mpImage = BitmapImageBuilder(bitmap).build()
             faceLandmarker?.detectAsync(mpImage, timestampMs)
         } catch (e: Exception) {
+            isBusy.set(false)
             Log.e("FaceExpressionHelper", "Error running face detection: ${e.message}")
         }
     }

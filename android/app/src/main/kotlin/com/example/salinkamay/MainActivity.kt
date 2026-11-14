@@ -3,6 +3,7 @@ package com.example.salinkamay
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
@@ -1207,8 +1208,21 @@ class MainActivity : FlutterActivity() {
 
         private val trailHistory = mutableMapOf<Int, MutableMap<Int, MutableList<TrailPoint>>>()
 
-        private val dotPaint = Paint().apply { color = Color.CYAN; style = Paint.Style.FILL; isAntiAlias = true }
-        private val linePaint = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f; isAntiAlias = true }
+        private val dotCorePaint = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+        private val dotGlowPaint = Paint().apply {
+            color = Color.argb(102, 255, 240, 245)
+            style = Paint.Style.FILL
+            isAntiAlias = true
+            maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL)
+        }
+        private val linePaint = Paint().apply {
+            color = Color.argb(153, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            isAntiAlias = true
+        }
         private val textPaint = Paint().apply { color = Color.YELLOW; textSize = 48f; isAntiAlias = true; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
         private val trailPaint = Paint().apply {
             style = Paint.Style.STROKE
@@ -1218,7 +1232,7 @@ class MainActivity : FlutterActivity() {
         }
 
         private val faceDotPaint = Paint().apply {
-            color = Color.argb((0.7f * 255).toInt(), 255, 255, 255)
+            color = Color.WHITE
             style = Paint.Style.FILL
             isAntiAlias = true
         }
@@ -1352,10 +1366,10 @@ class MainActivity : FlutterActivity() {
                         for (k in 0 until numSegments) {
                             val segTime = valid[k + 1].ms
                             val age = ((nowMs - segTime).toFloat() / trailMs).coerceIn(0f, 1f)
-                            val alpha = Math.pow((1.0 - age), 1.5).toFloat()
+                            val alpha = Math.pow((1.0 - age.toDouble()), 1.5).toFloat()
                             if (alpha < 0.03f) continue
 
-                            val strokeW = 1.0f + 3.0f * (1.0f - age)
+                            val strokeW = 1.0f + 2.5f * (1.0f - age)
                             trailPaint.strokeWidth = strokeW
                             val alphaInt = (alpha.coerceIn(0f, 1f) * 255).toInt()
                             trailPaint.color = Color.argb(alphaInt, 255, 255, 255)
@@ -1374,6 +1388,35 @@ class MainActivity : FlutterActivity() {
                             canvas.drawPath(path, trailPaint)
                         }
                     }
+
+                    // Draw starry dots along trail
+                    for (i in 0 until n) {
+                        val age = ((nowMs - valid[i].ms).toFloat() / trailMs).coerceIn(0f, 1f)
+                        val alpha = Math.pow((1.0 - age.toDouble()), 1.5).toFloat()
+                        if (alpha < 0.03f) continue
+
+                        val glowAlpha = (0.4f * alpha).coerceIn(0f, 1f)
+                        val coreAlpha = alpha.coerceIn(0f, 1f)
+
+                        val trailGlowPaint = Paint().apply {
+                            color = Color.argb((glowAlpha * 255).toInt(), 255, 240, 245)
+                            style = Paint.Style.FILL
+                            isAntiAlias = true
+                            maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL)
+                        }
+
+                        val trailCorePaint = Paint().apply {
+                            color = Color.argb((coreAlpha * 255).toInt(), 255, 255, 255)
+                            style = Paint.Style.FILL
+                            isAntiAlias = true
+                        }
+
+                        val glowR = 6f * (1f - 0.4f * age)
+                        val coreR = 3f * (1f - 0.4f * age)
+
+                        canvas.drawCircle(valid[i].x, valid[i].y, glowR, trailGlowPaint)
+                        canvas.drawCircle(valid[i].x, valid[i].y, coreR, trailCorePaint)
+                    }
                 }
             }
 
@@ -1390,7 +1433,14 @@ class MainActivity : FlutterActivity() {
                         )
                     }
                 }
-                for (point in pixelPoints) canvas.drawCircle(point.first, point.second, 8f, dotPaint)
+                for (idx in pixelPoints.indices) {
+                    val point = pixelPoints[idx]
+                    val isTip = tips.contains(idx)
+                    val glowR = if (isTip) 7f else 6f
+                    val coreR = if (isTip) 3.5f else 2.5f
+                    canvas.drawCircle(point.first, point.second, glowR, dotGlowPaint)
+                    canvas.drawCircle(point.first, point.second, coreR, dotCorePaint)
+                }
                 canvas.drawText(hand.second, pixelPoints[0].first, pixelPoints[0].second + 60f, textPaint)
             }
 
@@ -1415,7 +1465,7 @@ class MainActivity : FlutterActivity() {
                     val px = finalX * sW + oX
                     val py = ry * sH + oY
 
-                    canvas.drawCircle(px, py, 1.5f, faceDotPaint)
+                    canvas.drawCircle(px, py, 1.0f, faceDotPaint)
 
                     if (px < minX) minX = px
                     if (px > maxX) maxX = px
