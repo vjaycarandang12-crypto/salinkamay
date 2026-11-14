@@ -70,9 +70,14 @@ class MainActivity : FlutterActivity() {
     private var faceFrameCount = 0L
 
     private val rollingBuffer = ArrayDeque<FloatArray>()
+    private val rollingBuffer30 = ArrayDeque<FloatArray>()
+    private val rollingBuffer30WristX = ArrayDeque<List<Float>>()
+    private var lastHandSeenTime30 = 0L
+    private var frameCounter30 = 0
     private val activeSegment = mutableListOf<FloatArray>()
     private var isSegmentCollecting = false
     private var idleFrameCounter = 0
+    private var missedFrameCounter = 0
     private var prevHandFrame: FloatArray? = null
     var capturedSegment: List<FloatArray>? = null
         private set
@@ -161,6 +166,50 @@ class MainActivity : FlutterActivity() {
             val landmarks = result.landmarks()
             val handednesses = result.handednesses()
             val handDetected = landmarks.isNotEmpty()
+
+            val currentTime = System.currentTimeMillis()
+            frameCounter30++
+
+            if (handDetected) {
+                lastHandSeenTime30 = currentTime
+                val fullFrame = normalizeHandLandmarks(landmarks, handednesses)
+                val frame84 = fullFrame.copyOfRange(0, 84)
+
+                val wristXs = mutableListOf<Float>()
+                if (fullFrame[84] != 0f || fullFrame[85] != 0f) {
+                    wristXs.add(fullFrame[84])
+                }
+                if (fullFrame[86] != 0f || fullFrame[87] != 0f) {
+                    wristXs.add(fullFrame[86])
+                }
+
+                rollingBuffer30.addLast(frame84)
+                rollingBuffer30WristX.addLast(wristXs)
+                if (rollingBuffer30.size > 30) {
+                    rollingBuffer30.removeFirst()
+                    rollingBuffer30WristX.removeFirst()
+                }
+            } else {
+                if (lastHandSeenTime30 != 0L && currentTime - lastHandSeenTime30 < 500) {
+                    rollingBuffer30.addLast(FloatArray(84))
+                    rollingBuffer30WristX.addLast(emptyList())
+                    if (rollingBuffer30.size > 30) {
+                        rollingBuffer30.removeFirst()
+                        rollingBuffer30WristX.removeFirst()
+                    }
+                } else {
+                    rollingBuffer30.clear()
+                    rollingBuffer30WristX.clear()
+                }
+            }
+
+            if (frameCounter30 % 5 == 0 && rollingBuffer30.size == 30) {
+                val allWristXs = rollingBuffer30WristX.flatten()
+                val minWristX = allWristXs.minOrNull() ?: 0f
+                val maxWristX = allWristXs.maxOrNull() ?: 0f
+                Log.d("MainActivity", "buffer ready: wrist x range = $minWristX to $maxWristX")
+            }
+
             runOnUiThread {
                 val handData = mutableListOf<Pair<List<Pair<Float, Float>>, String>>()
                 for (i in landmarks.indices) {
@@ -171,22 +220,12 @@ class MainActivity : FlutterActivity() {
                 handOverlay.updateData(handData, lastImageWidth, lastImageHeight, lastRotationDegrees)
                 if (currentMode == "translate") updateStatusBadge(handDetected)
             }
-            if (isRecording && handDetected) {
-                if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
-                    // Clip mode reached target frames limit
-                } else {
-                    val frameData = normalizeHandLandmarks(landmarks, handednesses)
-                    recordedFrames.add(frameData.toList())
-                    if (isClipMode && recordedFrames.size >= CLIP_FRAMES) {
-                        runOnUiThread {
-                            if (isRecording) {
-                                stopActualRecording()
-                            }
-                        }
-                    }
-                }
+            if (isRecording && handDetected && !isClipMode) {
+                val frameData = normalizeHandLandmarks(landmarks, handednesses)
+                recordedFrames.add(frameData.toList())
             }
-            if (currentMode == "translate") {
+            val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && isRecording))
+            if (isSegmentDetectionActive) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
 
                 // 1. Maintain 120-frame rolling buffer ONLY when hand is detected
@@ -199,6 +238,7 @@ class MainActivity : FlutterActivity() {
 
                 // 2. Start/stop dynamic segment movement detection
                 if (handDetected) {
+                    missedFrameCounter = 0
                     val isMoving = if (prevHandFrame != null) calculateHandMovement(prevHandFrame!!, frameData) else false
                     prevHandFrame = frameData
 
@@ -227,9 +267,16 @@ class MainActivity : FlutterActivity() {
                 } else {
                     prevHandFrame = null
                     if (isSegmentCollecting) {
-                        finishSegment(idleFramesToTrim = idleFrameCounter)
+                        missedFrameCounter++
+                        if (missedFrameCounter >= 4) {
+                            finishSegment(idleFramesToTrim = 0)
+                        }
                     }
                 }
+            }
+
+            if (currentMode == "translate") {
+                val frameData = normalizeHandLandmarks(landmarks, handednesses)
 
                 val handPointsList = mutableListOf<List<Map<String, Float>>>()
                 for (i in landmarks.indices) {
@@ -394,6 +441,7 @@ class MainActivity : FlutterActivity() {
         }
         activeSegment.clear()
         idleFrameCounter = 0
+        missedFrameCounter = 0
 
         val originalLength = trimmedSegment.size
         if (originalLength < MIN_SEGMENT_FRAMES) {
@@ -403,9 +451,26 @@ class MainActivity : FlutterActivity() {
         val resampled = resampleSegment(trimmedSegment, RESAMPLED_FRAMES_COUNT)
         capturedSegment = resampled
 
-        Log.d("MainActivity", "Segment captured: $originalLength frames")
-        runOnUiThread {
-            Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+        if (currentMode == "record" && isClipMode) {
+            runOnUiThread {
+                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim().ifEmpty { "UNLABELED" } else "UNLABELED"
+                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
+                val fileName = "${label}_clip_$timestamp.csv"
+                try {
+                    val file = File(getExternalFilesDir(null), fileName)
+                    FileOutputStream(file).use { output ->
+                        resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                    }
+                    Toast.makeText(this, "Saved clip: $label", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Failed to save clip CSV", e)
+                }
+            }
+        } else {
+            Log.d("MainActivity", "Segment captured: $originalLength frames")
+            runOnUiThread {
+                Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -1068,6 +1133,12 @@ class MainActivity : FlutterActivity() {
         isRecording = true
         recordedFrames.clear()
         faceFrames.clear()
+        isSegmentCollecting = false
+        activeSegment.clear()
+        idleFrameCounter = 0
+        missedFrameCounter = 0
+        prevHandFrame = null
+        rollingBuffer.clear()
         timerText.text = "00:00.000"
         timerText.visibility = View.VISIBLE
         startTime = System.currentTimeMillis()
@@ -1077,6 +1148,12 @@ class MainActivity : FlutterActivity() {
 
     private fun stopActualRecording() {
         isRecording = false
+        isSegmentCollecting = false
+        activeSegment.clear()
+        idleFrameCounter = 0
+        missedFrameCounter = 0
+        prevHandFrame = null
+        rollingBuffer.clear()
         timerText.visibility = View.GONE
         timerHandler.removeCallbacks(timerRunnable)
         saveRecordedData()

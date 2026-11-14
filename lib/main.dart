@@ -9,7 +9,6 @@ import 'package:salinkamay/screens/text_to_fsl_screen.dart';
 import 'package:salinkamay/screens/settings_screen.dart';
 import 'package:salinkamay/controllers/timer_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:salinkamay/screens/dataset_manager_screen.dart';
 
 void main() async {
