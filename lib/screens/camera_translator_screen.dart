@@ -507,191 +507,174 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         ),
         child: Scaffold(
           backgroundColor: bgColor,
-          body: Column(
+          body: OrientationBuilder(
+            builder: (context, orientation) {
+              if (orientation == Orientation.landscape) {
+                return _buildLandscapeLayout(context);
+              }
+              return _buildPortraitLayout(context);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPortraitLayout(BuildContext context) {
+    return Column(
+      children: [
+        // 1. Fixed AppHeader at top
+        _buildHeader(context),
+
+        // 2. Main content area with camera fixed behind scrolling cards
+        Expanded(
+          child: Stack(
             children: [
-              // 1. Fixed AppHeader at top
-              _buildHeader(context),
+              // (a) Fixed 3:4 Camera Preview with overlays
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                child: _buildCameraPreview(),
+              ),
 
-              // 2. Main content area with camera fixed behind scrolling cards
+              // (b) SingleChildScrollView with transparent spacer, sliding UP OVER camera
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cameraWidth = constraints.maxWidth - 30;
+                  final cameraHeight = cameraWidth * (4 / 3);
+
+                  return SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Column(
+                      children: [
+                        // Transparent spacer matching fixed camera box height + vertical padding
+                        IgnorePointer(
+                          child: SizedBox(height: cameraHeight + 20),
+                        ),
+
+                        // Opaque dark cards sliding over camera
+                        _buildDetectedSignCard(),
+                        _buildRecognizedWordsCard(),
+                        const SizedBox(height: 100), // bottom nav clearance
+                      ],
+                    ),
+                  );
+                },
+              ),
+
+              // (c) Camera Control Buttons Column (Top-Right of Camera preview box)
+              Positioned(
+                top: 22,
+                right: 27,
+                child: _buildControlButtonsColumn(),
+              ),
+
+              // (d) Fixed bottom navigation bar
+              const Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: CustomBottomNav(currentIndex: 1),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLandscapeLayout(BuildContext context) {
+    return Row(
+      children: [
+        NavigationRail(
+          selectedIndex: 1,
+          backgroundColor: const Color(0xFF0D47A1),
+          selectedIconTheme: const IconThemeData(color: Colors.white),
+          unselectedIconTheme: const IconThemeData(color: Colors.white54),
+          selectedLabelTextStyle: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+          unselectedLabelTextStyle: const TextStyle(
+            color: Colors.white54,
+            fontSize: 12,
+          ),
+          labelType: NavigationRailLabelType.all,
+          onDestinationSelected: (index) {
+            if (index == 1) return;
+            String routeName = '/home';
+            switch (index) {
+              case 0:
+                routeName = '/home';
+                break;
+              case 1:
+                routeName = '/camera_translator';
+                break;
+              case 2:
+                routeName = '/text_to_fsl';
+                break;
+              case 3:
+                routeName = '/settings';
+                break;
+            }
+            if (index == 0) {
+              Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+            } else {
+              Navigator.pushReplacementNamed(context, routeName);
+            }
+          },
+          destinations: const [
+            NavigationRailDestination(
+              icon: Icon(Icons.home_filled),
+              label: Text('Home'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.camera_alt),
+              label: Text('Camera'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.forum_rounded),
+              label: Text('FSL'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.settings),
+              label: Text('Settings'),
+            ),
+          ],
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              _buildHeader(context, isCompact: true),
               Expanded(
-                child: Stack(
+                child: Row(
                   children: [
-                    // (a) Fixed 3:4 Camera Preview with overlays
+                    // 1. Camera preview 3:4 at full available height
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-                      child: ClipRRect(
-                        key: _cameraBoxKey,
-                        borderRadius: BorderRadius.circular(20),
-                        child: AspectRatio(
-                          aspectRatio: 3 / 4,
-                          child: Stack(
-                            children: [
-                              // Camera Texture
-                              if (_textureId != null && _isCameraEnabled)
-                                Texture(textureId: _textureId!)
-                              else
-                                Container(color: Colors.black),
+                      padding: const EdgeInsets.all(8.0),
+                      child: _buildCameraPreview(),
+                    ),
 
-                              // Hand Overlay
-                              if (_isCameraEnabled)
-                                Positioned.fill(
-                                  child: HandOverlay(
-                                    hands: _showHand ? _landmarkHands : [],
-                                    show: showSkeleton && _showHand,
-                                  ),
-                                ),
-
-                              // Face Overlay
-                              if (_isCameraEnabled &&
-                                  showSkeleton &&
-                                  _showFace &&
-                                  (_landmarkFace.isNotEmpty ||
-                                      _faceFadeController.isAnimating ||
-                                      _faceFadeController.value > 0.0) &&
-                                  _faceExpression != "None")
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: CustomPaint(
-                                      painter: _FaceOverlayPainter(
-                                        showSkeleton: showSkeleton && _showFace,
-                                        facePoints: _landmarkFace,
-                                        expression: _faceExpression,
-                                        fadeOpacity: _faceFadeController.value,
-                                        repaint: _faceFadeController,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                              // Status Badge (Top-Left)
-                              if (_isCameraEnabled)
-                                Positioned(
-                                  top: 12,
-                                  left: 12,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF2B6BFF),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: _isHandDetected ? Colors.green : Colors.red,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _isHandDetected ? "Hand detected" : "No Hand detected",
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-
-                              // Expression Pills (Bottom-Right)
-                              if (_isCameraEnabled && showSkeleton && _showFace)
-                                Positioned(
-                                  bottom: 12,
-                                  right: 12,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      _buildExpressionPill("Happy", Colors.green),
-                                      const SizedBox(height: 3),
-                                      _buildExpressionPill("Neutral", Colors.grey),
-                                      const SizedBox(height: 3),
-                                      _buildExpressionPill("Questioning", Colors.amber),
-                                      const SizedBox(height: 3),
-                                      _buildExpressionPill("Negative", Colors.red),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
+                    // 2. Expanded Column with Detected Sign card and Recognized Words card (chips wrap)
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 4.0),
+                        child: Column(
+                          children: [
+                            _buildDetectedSignCard(),
+                            _buildRecognizedWordsCard(),
+                          ],
                         ),
                       ),
                     ),
 
-                    // (b) SingleChildScrollView with transparent spacer, sliding UP OVER camera
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cameraWidth = constraints.maxWidth - 30;
-                        final cameraHeight = cameraWidth * (4 / 3);
-
-                        return SingleChildScrollView(
-                          controller: _scrollController,
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          child: Column(
-                            children: [
-                              // Transparent spacer matching fixed camera box height + vertical padding
-                              IgnorePointer(
-                                child: SizedBox(height: cameraHeight + 20),
-                              ),
-
-                              // Opaque dark cards sliding over camera
-                              _buildDetectedSignCard(),
-                              _buildRecognizedWordsCard(),
-                              const SizedBox(height: 100), // bottom nav clearance
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-
-                    // (c) Camera Control Buttons Column (Top-Right of Camera preview box)
-                    Positioned(
-                      top: 22,
-                      right: 27,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildControlButton(
-                            icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                            isActive: _isFlashOn,
-                            enabled: _isCameraEnabled,
-                            onTap: _toggleFlash,
-                          ),
-                          const SizedBox(height: 12),
-                          Builder(
-                            builder: (btnContext) {
-                              return _buildControlButton(
-                                icon: showSkeleton ? Icons.visibility : Icons.visibility_off,
-                                isActive: showSkeleton,
-                                enabled: _isCameraEnabled,
-                                onTap: _toggleSkeleton,
-                                onLongPress: () => _showEyeMenu(btnContext),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          _buildControlButton(
-                            icon: Icons.power_settings_new,
-                            isActive: _isCameraEnabled,
-                            enabled: true,
-                            onTap: _toggleCameraPower,
-                          ),
-                        ],
+                    // 3. Vertical column of flash/eye/power buttons on the right
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                      child: Center(
+                        child: _buildControlButtonsColumn(),
                       ),
-                    ),
-
-                    // (d) Fixed bottom navigation bar
-                    const Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: CustomBottomNav(currentIndex: 1),
                     ),
                   ],
                 ),
@@ -699,7 +682,147 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildCameraPreview() {
+    return ClipRRect(
+      key: _cameraBoxKey,
+      borderRadius: BorderRadius.circular(20),
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: Stack(
+          children: [
+            // Camera Texture
+            if (_textureId != null && _isCameraEnabled)
+              Texture(textureId: _textureId!)
+            else
+              Container(color: Colors.black),
+
+            // Hand Overlay
+            if (_isCameraEnabled)
+              Positioned.fill(
+                child: HandOverlay(
+                  hands: _showHand ? _landmarkHands : [],
+                  show: showSkeleton && _showHand,
+                ),
+              ),
+
+            // Face Overlay
+            if (_isCameraEnabled &&
+                showSkeleton &&
+                _showFace &&
+                (_landmarkFace.isNotEmpty ||
+                    _faceFadeController.isAnimating ||
+                    _faceFadeController.value > 0.0) &&
+                _faceExpression != "None")
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _FaceOverlayPainter(
+                      showSkeleton: showSkeleton && _showFace,
+                      facePoints: _landmarkFace,
+                      expression: _faceExpression,
+                      fadeOpacity: _faceFadeController.value,
+                      repaint: _faceFadeController,
+                    ),
+                  ),
+                ),
+              ),
+
+            // Status Badge (Top-Left)
+            if (_isCameraEnabled)
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B6BFF),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _isHandDetected ? Colors.green : Colors.red,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _isHandDetected ? "Hand detected" : "No Hand detected",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // Expression Pills (Bottom-Right)
+            if (_isCameraEnabled && showSkeleton && _showFace)
+              Positioned(
+                bottom: 12,
+                right: 12,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _buildExpressionPill("Happy", Colors.green),
+                    const SizedBox(height: 3),
+                    _buildExpressionPill("Neutral", Colors.grey),
+                    const SizedBox(height: 3),
+                    _buildExpressionPill("Questioning", Colors.amber),
+                    const SizedBox(height: 3),
+                    _buildExpressionPill("Negative", Colors.red),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildControlButtonsColumn() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildControlButton(
+          icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
+          isActive: _isFlashOn,
+          enabled: _isCameraEnabled,
+          onTap: _toggleFlash,
+        ),
+        const SizedBox(height: 12),
+        Builder(
+          builder: (btnContext) {
+            return _buildControlButton(
+              icon: showSkeleton ? Icons.visibility : Icons.visibility_off,
+              isActive: showSkeleton,
+              enabled: _isCameraEnabled,
+              onTap: _toggleSkeleton,
+              onLongPress: () => _showEyeMenu(btnContext),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildControlButton(
+          icon: Icons.power_settings_new,
+          isActive: _isCameraEnabled,
+          enabled: true,
+          onTap: _toggleCameraPower,
+        ),
+      ],
     );
   }
 
@@ -767,20 +890,30 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, {bool isCompact = false}) {
     final topPadding = MediaQuery.of(context).padding.top;
     return Container(
-      padding: EdgeInsets.only(top: topPadding + 10, left: 10, right: 10, bottom: 16),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
+      padding: EdgeInsets.only(
+        top: isCompact ? (topPadding > 0 ? topPadding : 8) : topPadding + 10,
+        left: 10,
+        right: 10,
+        bottom: isCompact ? 8 : 16,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
         ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
-        ),
+        borderRadius: isCompact
+            ? const BorderRadius.only(
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(16),
+              )
+            : const BorderRadius.only(
+                bottomLeft: Radius.circular(32),
+                bottomRight: Radius.circular(32),
+              ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -790,24 +923,34 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 color: Colors.white, size: 20),
             onPressed: () => Navigator.pop(context),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              Text(
-                'Camera Translator',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+          if (isCompact)
+            const Text(
+              'Camera Translator',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            )
+          else
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Text(
+                  'Camera Translator',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'FSL to Text/Voice',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-            ],
-          ),
+                SizedBox(height: 2),
+                Text(
+                  'FSL to Text/Voice',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
           IconButton(
             icon: const Icon(Icons.info_outline_rounded,
                 color: Colors.white, size: 22),
@@ -1124,7 +1267,7 @@ class _FaceOverlayPainter extends CustomPainter {
 
     // 1. Draw face dots
     final dotPaint = Paint()
-      ..color = Colors.white
+      ..color = Colors.white.withOpacity(0.5)
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
 
