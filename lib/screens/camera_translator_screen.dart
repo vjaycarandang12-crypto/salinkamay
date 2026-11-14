@@ -17,7 +17,8 @@ class CameraTranslatorScreen extends StatefulWidget {
   State<CameraTranslatorScreen> createState() => _CameraTranslatorScreenState();
 }
 
-class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
+class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
+    with TickerProviderStateMixin {
   static const _nativeChannel = MethodChannel('com.example.salinkamay/camera');
   static const _predictionChannel =
   EventChannel('com.example.salinkamay/sign_predictions');
@@ -27,11 +28,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
   bool _isNativeCameraActive = false;
   int? _textureId;
 
+  late final AnimationController _faceScanController;
+  late final AnimationController _faceFadeController;
+
   // Controls state
   bool _isHandDetected = false;
   List<List<Offset>> _landmarkHands = [];
+  List<Offset> _landmarkFace = [];
+  String _faceExpression = "None";
   bool _isFlashOn = false;
   bool showSkeleton = true;
+  bool _showHand = true;
+  bool _showFace = true;
   bool _isCameraEnabled = true;
 
   // Recognized chips (a letter, a word, or ' ' for a space)
@@ -54,6 +62,14 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
   @override
   void initState() {
     super.initState();
+    _faceScanController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    );
+    _faceFadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
     _initTts();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncNativeCamera().then((_) {
@@ -115,17 +131,34 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
     }
 
     for (final chip in chips) {
-      if (chip.trim().isEmpty) {
+      String text = chip;
+      for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
+        if (text.endsWith(exp)) {
+          text = text.substring(0, text.length - exp.length);
+          break;
+        }
+      }
+      if (text.trim().isEmpty) {
         flush();
-      } else if (chip.length == 1) {
-        letters.write(chip);
+      } else if (text.length == 1) {
+        letters.write(text);
       } else {
         flush();
-        words.add(chip);
+        words.add(text);
       }
     }
     flush();
-    return words.join(' ');
+    var result = words.join(' ');
+    if (result.isNotEmpty) {
+      final lastNonEmpty = chips.lastWhere(
+        (c) => c.trim().isNotEmpty,
+        orElse: () => '',
+      );
+      if (lastNonEmpty.endsWith("Questioning") && !result.endsWith('?')) {
+        result = '$result?';
+      }
+    }
+    return result;
   }
 
   Future<void> _speak() async {
@@ -160,12 +193,16 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
     _predictionSubscription =
         _predictionChannel.receiveBroadcastStream().listen((event) {
           if (event is Map) {
-            final letter = event['letter'] as String?;
-            final confidence = (event['confidence'] as num?)?.toDouble();
-            final detected = event['detected'] as bool? ?? (letter != null && letter != '-');
+            final rawLetter = event['letter'] as String?;
+            final rawConfidence = (event['confidence'] as num?)?.toDouble();
+            final rawDetected = event['detected'] as bool? ?? (rawLetter != null && rawLetter != '-');
+
+            final letter = _showHand ? rawLetter : null;
+            final confidence = _showHand ? rawConfidence : null;
+            final detected = _showHand ? rawDetected : false;
 
             List<List<Offset>> hands = [];
-            if (event['landmarks'] is List) {
+            if (_showHand && event['landmarks'] is List) {
               final landmarksList = event['landmarks'] as List;
               for (final hand in landmarksList) {
                 if (hand is List) {
@@ -182,11 +219,56 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
               }
             }
 
+            List<Offset> facePoints = [];
+            String expression = "None";
+            if (_showFace && showSkeleton) {
+              if (event['face'] is List) {
+                final faceList = event['face'] as List;
+                for (final pt in faceList) {
+                  if (pt is Map) {
+                    final x = (pt['x'] as num?)?.toDouble() ?? 0.0;
+                    final y = (pt['y'] as num?)?.toDouble() ?? 0.0;
+                    facePoints.add(Offset(x, y));
+                  }
+                }
+              }
+              expression = event['expression'] as String? ?? "None";
+            }
+            final hasFace = _showFace && showSkeleton && facePoints.isNotEmpty && expression != "None";
+
             if (mounted) {
+              final hadFace =
+                  _landmarkFace.isNotEmpty && _faceExpression != "None";
               setState(() {
                 _isHandDetected = detected;
                 _landmarkHands = hands;
+                _landmarkFace = facePoints;
+                _faceExpression = expression;
               });
+
+              if (hasFace) {
+                if (!hadFace) {
+                  _faceFadeController.forward(from: 0.0);
+                }
+                if (!_faceScanController.isAnimating) {
+                  _faceScanController.repeat();
+                }
+              } else {
+                if (hadFace) {
+                  _faceFadeController.reverse().then((_) {
+                    if (mounted &&
+                        (_landmarkFace.isEmpty ||
+                            _faceExpression == "None")) {
+                      _faceScanController.stop();
+                      _faceScanController.reset();
+                    }
+                  });
+                } else if (!_faceFadeController.isAnimating) {
+                  _faceScanController.stop();
+                  _faceScanController.reset();
+                }
+              }
+
               _handlePrediction(letter, confidence);
             }
           }
@@ -226,7 +308,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
       }
 
       if (_consecutiveFrames >= HOLD_FRAME_THRESHOLD && !_hasConfirmedCurrent) {
-        _recognizedWords.add(letter);
+        _recognizedWords.add(letter + _faceExpression);
         _hasConfirmedCurrent = true;
       }
     });
@@ -250,6 +332,105 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
     } catch (e) {
       debugPrint("Failed to toggle skeleton: $e");
     }
+  }
+
+  void _showEyeMenu(BuildContext btnContext) {
+    final RenderBox button = btnContext.findRenderObject() as RenderBox;
+    final RenderBox overlay = Overlay.of(btnContext).context.findRenderObject() as RenderBox;
+    final RelativeRect position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        button.localToGlobal(Offset.zero, ancestor: overlay),
+        button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    );
+
+    showMenu(
+      context: context,
+      position: position,
+      color: const Color(0xFF1E293B),
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      items: [
+        PopupMenuItem<void>(
+          enabled: false,
+          child: StatefulBuilder(
+            builder: (menuContext, setMenuState) {
+              return SizedBox(
+                width: 150,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Hand',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Switch(
+                          value: _showHand,
+                          activeColor: const Color(0xFF2B6BFF),
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (val) {
+                            setState(() {
+                              _showHand = val;
+                              if (!_showHand) {
+                                _isHandDetected = false;
+                                _landmarkHands = [];
+                                _detectedLetter = null;
+                                _detectedConfidence = null;
+                                _resetHoldLock();
+                              }
+                            });
+                            setMenuState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Face',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Switch(
+                          value: _showFace,
+                          activeColor: const Color(0xFF2B6BFF),
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (val) {
+                            setState(() {
+                              _showFace = val;
+                              if (!_showFace) {
+                                _landmarkFace = [];
+                                _faceExpression = "None";
+                                _faceScanController.stop();
+                                _faceScanController.reset();
+                              }
+                            });
+                            setMenuState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _toggleCameraPower() async {
@@ -320,6 +501,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
 
   @override
   void dispose() {
+    _faceScanController.dispose();
+    _faceFadeController.dispose();
     _tts.stop();
     _scrollController.dispose();
     _predictionSubscription?.cancel();
@@ -372,8 +555,33 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
                               if (_isCameraEnabled)
                                 Positioned.fill(
                                   child: HandOverlay(
-                                    hands: _landmarkHands,
-                                    show: showSkeleton,
+                                    hands: _showHand ? _landmarkHands : [],
+                                    show: showSkeleton && _showHand,
+                                  ),
+                                ),
+
+                              // Face Overlay
+                              if (_isCameraEnabled &&
+                                  showSkeleton &&
+                                  _showFace &&
+                                  (_landmarkFace.isNotEmpty ||
+                                      _faceFadeController.isAnimating) &&
+                                  _faceExpression != "None")
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _FaceOverlayPainter(
+                                        showSkeleton: showSkeleton && _showFace,
+                                        facePoints: _landmarkFace,
+                                        expression: _faceExpression,
+                                        scanValue: _faceScanController.value,
+                                        fadeOpacity: _faceFadeController.value,
+                                        repaint: Listenable.merge([
+                                          _faceScanController,
+                                          _faceFadeController,
+                                        ]),
+                                      ),
+                                    ),
                                   ),
                                 ),
 
@@ -410,6 +618,26 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
                                         ),
                                       ],
                                     ),
+                                  ),
+                                ),
+
+                              // Expression Pills (Bottom-Right)
+                              if (_isCameraEnabled && showSkeleton && _showFace)
+                                Positioned(
+                                  bottom: 12,
+                                  right: 12,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      _buildExpressionPill("Happy", Colors.green),
+                                      const SizedBox(height: 3),
+                                      _buildExpressionPill("Neutral", Colors.grey),
+                                      const SizedBox(height: 3),
+                                      _buildExpressionPill("Questioning", Colors.amber),
+                                      const SizedBox(height: 3),
+                                      _buildExpressionPill("Negative", Colors.red),
+                                    ],
                                   ),
                                 ),
                             ],
@@ -458,11 +686,16 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
                             onTap: _toggleFlash,
                           ),
                           const SizedBox(height: 12),
-                          _buildControlButton(
-                            icon: showSkeleton ? Icons.visibility : Icons.visibility_off,
-                            isActive: showSkeleton,
-                            enabled: _isCameraEnabled,
-                            onTap: _toggleSkeleton,
+                          Builder(
+                            builder: (btnContext) {
+                              return _buildControlButton(
+                                icon: showSkeleton ? Icons.visibility : Icons.visibility_off,
+                                isActive: showSkeleton,
+                                enabled: _isCameraEnabled,
+                                onTap: _toggleSkeleton,
+                                onLongPress: () => _showEyeMenu(btnContext),
+                              );
+                            },
                           ),
                           const SizedBox(height: 12),
                           _buildControlButton(
@@ -497,10 +730,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
     required bool isActive,
     required bool enabled,
     required VoidCallback onTap,
+    VoidCallback? onLongPress,
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
+      onLongPress: enabled ? onLongPress : null,
       child: Container(
         width: 44,
         height: 44,
@@ -513,6 +748,43 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
           color: enabled ? Colors.white : Colors.white38,
           size: 20,
         ),
+      ),
+    );
+  }
+
+  Widget _buildExpressionPill(String label, Color dotColor) {
+    final isSelected =
+        _faceExpression.trim().toLowerCase() == label.toLowerCase();
+    return Container(
+      width: 110,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isSelected ? const Color(0x992B6BFF) : const Color(0x80000000),
+        borderRadius: BorderRadius.circular(12),
+        border: isSelected
+            ? Border.all(color: Colors.white38, width: 1.0)
+            : null,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: dotColor,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : Colors.white70,
+              fontSize: 11,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -724,32 +996,85 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
               ],
             )
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: List.generate(_recognizedWords.length, (index) {
-                final token = _recognizedWords[index];
-                final isSpace = token == ' ';
-                return Chip(
-                  label: Text(
-                    isSpace ? '\u2423' : token,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                  backgroundColor:
-                  isSpace ? const Color(0xFF475569) : const Color(0xFF2B6BFF),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20)),
-                  deleteIcon:
-                  const Icon(Icons.close, color: Colors.white, size: 16),
-                  onDeleted: () {
-                    setState(() {
-                      _recognizedWords.removeAt(index);
-                      _resetHoldLock();
-                    });
-                  },
-                );
-              }),
-            ),
+            Builder(builder: (context) {
+              int lastNonSpaceIndex = -1;
+              for (int i = _recognizedWords.length - 1; i >= 0; i--) {
+                if (_recognizedWords[i].trim().isNotEmpty) {
+                  lastNonSpaceIndex = i;
+                  break;
+                }
+              }
+
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.generate(_recognizedWords.length, (index) {
+                  final token = _recognizedWords[index];
+                  final isSpace = token == ' ';
+
+                  String displayText = token;
+                  String expression = "None";
+                  for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
+                    if (token.endsWith(exp)) {
+                      expression = exp;
+                      displayText = token.substring(0, token.length - exp.length);
+                      break;
+                    }
+                  }
+
+                  Color? dotColor;
+                  if (showSkeleton) {
+                    if (expression == "Neutral") {
+                      dotColor = Colors.grey;
+                    } else if (expression == "Questioning") {
+                      dotColor = Colors.amber;
+                    } else if (expression == "Happy") {
+                      dotColor = Colors.green;
+                    } else if (expression == "Negative") {
+                      dotColor = Colors.red;
+                    }
+                  }
+
+                  final isLastQuestion = (index == lastNonSpaceIndex) && expression == "Questioning";
+                  final textToShow = isLastQuestion ? '$displayText?' : displayText;
+
+                  return Chip(
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (dotColor != null) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: dotColor,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          isSpace ? '\u2423' : textToShow,
+                          style: const TextStyle(color: Colors.white, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                    backgroundColor:
+                    isSpace ? const Color(0xFF475569) : const Color(0xFF2B6BFF),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20)),
+                    deleteIcon:
+                    const Icon(Icons.close, color: Colors.white, size: 16),
+                    onDeleted: () {
+                      setState(() {
+                        _recognizedWords.removeAt(index);
+                        _resetHoldLock();
+                      });
+                    },
+                  );
+                }),
+              );
+            }),
         ],
       ),
     );
@@ -764,5 +1089,153 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen> {
       minimumSize: const Size(0, 48),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
+  }
+}
+
+class _FaceOverlayPainter extends CustomPainter {
+  final bool showSkeleton;
+  final List<Offset> facePoints;
+  final String expression;
+  final double scanValue;
+  final double fadeOpacity;
+  final bool mirror;
+
+  _FaceOverlayPainter({
+    required this.showSkeleton,
+    required this.facePoints,
+    required this.expression,
+    required this.scanValue,
+    required this.fadeOpacity,
+    this.mirror = false,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!showSkeleton ||
+        facePoints.isEmpty ||
+        expression == "None" ||
+        expression.isEmpty ||
+        fadeOpacity <= 0.0) {
+      return;
+    }
+
+    Offset p(Offset o) => Offset(
+          (mirror ? 1.0 - o.dx : o.dx) * size.width,
+          o.dy * size.height,
+        );
+
+    final mappedPoints = facePoints.map((pt) => p(pt)).toList();
+
+    double minX = double.infinity;
+    double maxX = double.negativeInfinity;
+    double minY = double.infinity;
+    double maxY = double.negativeInfinity;
+
+    for (final pt in mappedPoints) {
+      final px = pt.dx;
+      final py = pt.dy;
+
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+
+    if (!minX.isFinite || !maxX.isFinite || !minY.isFinite || !maxY.isFinite) {
+      return;
+    }
+
+    final boxHeight = maxY - minY;
+    final scanY = minY + (scanValue * boxHeight);
+
+    // 1. Draw face dots with scanning fade effect
+    for (final pt in mappedPoints) {
+      final px = pt.dx;
+      final py = pt.dy;
+
+      double dotAlpha = 0.20;
+      if (boxHeight > 0) {
+        final d = scanY - py;
+        final fadeZone = 0.15 * boxHeight;
+        if (d >= 0 && d <= fadeZone) {
+          final fraction = d / fadeZone;
+          dotAlpha = 1.0 - (0.80 * fraction);
+        }
+      }
+
+      final finalDotAlpha = (dotAlpha * fadeOpacity).clamp(0.0, 1.0);
+      final dotPaint = Paint()
+        ..color = Colors.white.withOpacity(finalDotAlpha)
+        ..style = PaintingStyle.fill;
+
+      canvas.drawCircle(Offset(px, py), 1.5, dotPaint);
+    }
+
+    // 2. Thin cyan horizontal line at scan position across box width
+    if (boxHeight > 0) {
+      final cyanLinePaint = Paint()
+        ..color = Colors.cyan.withOpacity(fadeOpacity.clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawLine(Offset(minX, scanY), Offset(maxX, scanY), cyanLinePaint);
+    }
+
+    // 3. Thin white box
+    final boxPaint = Paint()
+      ..color = Colors.white.withOpacity(fadeOpacity.clamp(0.0, 1.0))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    final rect = Rect.fromLTRB(minX, minY, maxX, maxY);
+    canvas.drawRect(rect, boxPaint);
+
+    // 4. Expression label tag at top-right
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: expression,
+        style: TextStyle(
+          color: Colors.black.withOpacity(fadeOpacity.clamp(0.0, 1.0)),
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+
+    const paddingH = 4.0;
+    const paddingV = 2.0;
+    final tagWidth = textPainter.width + (paddingH * 2);
+    final tagHeight = textPainter.height + (paddingV * 2);
+
+    double tagLeft = maxX - tagWidth;
+    if (tagLeft < 0) tagLeft = 0;
+    double tagTop = minY - tagHeight;
+    if (tagTop < 0) tagTop = minY;
+
+    final tagRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(tagLeft, tagTop, tagWidth, tagHeight),
+      const Radius.circular(3.0),
+    );
+
+    final tagBgPaint = Paint()
+      ..color = Colors.white.withOpacity(fadeOpacity.clamp(0.0, 1.0))
+      ..style = PaintingStyle.fill;
+
+    canvas.drawRRect(tagRect, tagBgPaint);
+    textPainter.paint(
+      canvas,
+      Offset(tagLeft + paddingH, tagTop + paddingV),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FaceOverlayPainter oldDelegate) {
+    return oldDelegate.showSkeleton != showSkeleton ||
+        oldDelegate.facePoints != facePoints ||
+        oldDelegate.expression != expression ||
+        oldDelegate.scanValue != scanValue ||
+        oldDelegate.fadeOpacity != fadeOpacity ||
+        oldDelegate.mirror != mirror;
   }
 }

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -35,6 +36,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.view.Surface
+import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.Category
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import io.flutter.embedding.android.FlutterActivity
@@ -63,6 +65,8 @@ private const val MIN_SEGMENT_FRAMES = 5
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
+    private var faceExpressionHelper: FaceExpressionHelper? = null
+    private var faceFrameCount = 0L
 
     private val rollingBuffer = ArrayDeque<FloatArray>()
     private val activeSegment = mutableListOf<FloatArray>()
@@ -90,6 +94,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var flashButton: ImageButton
     private lateinit var timerButton: TextView
     private lateinit var clipButton: TextView
+    private lateinit var faceButton: TextView
     private lateinit var skeletonButton: ImageButton
     private lateinit var powerButton: ImageButton
     private lateinit var handOverlay: HandOverlayView
@@ -102,8 +107,10 @@ class MainActivity : FlutterActivity() {
     private var countdownRunnable: Runnable? = null
 
     private val recordedFrames = mutableListOf<List<Float>>()
+    private val faceFrames = mutableListOf<List<Float>>()
     private var isRecording = false
     private var isClipMode = false
+    private var isFaceMode = false
     private var isFlashOn = false
     private var isSkeletonVisible = true
     private var isCameraEnabled = true
@@ -136,6 +143,19 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         setupCameraContainer()
         signClassifier = SignClassifier(this)
+        faceExpressionHelper = FaceExpressionHelper(this) { _ ->
+            if (isRecording && isFaceMode) {
+                val blendshapes = faceExpressionHelper?.currentBlendshapes
+                if (blendshapes != null && blendshapes.size == 52) {
+                    faceFrames.add(blendshapes.toList())
+                }
+            }
+            runOnUiThread {
+                val landmarks = faceExpressionHelper?.currentLandmarks ?: emptyList()
+                val label = faceExpressionHelper?.currentLabel ?: "None"
+                handOverlay.updateFaceData(landmarks, label, lastImageWidth, lastImageHeight, lastRotationDegrees)
+            }
+        }
         detector = HandLandmarkDetector(this) { result ->
             val landmarks = result.landmarks()
             val handednesses = result.handednesses()
@@ -226,15 +246,34 @@ class MainActivity : FlutterActivity() {
                     handPointsList.add(handPoints)
                 }
 
+                val facePoints = mutableListOf<Map<String, Float>>()
+                val faceLandmarks = faceExpressionHelper?.currentLandmarks ?: emptyList()
+                if (faceLandmarks.isNotEmpty()) {
+                    for (i in faceLandmarks.indices step 2) {
+                        val rawX = faceLandmarks[i].toFloat()
+                        val rawY = faceLandmarks[i + 1].toFloat()
+                        var rx = rawX
+                        var ry = rawY
+                        when (lastRotationDegrees) {
+                            90 -> { rx = 1.0f - rawY; ry = rawX }
+                            270 -> { rx = rawY; ry = 1.0f - rawX }
+                            180 -> { rx = 1.0f - rawX; ry = 1.0f - rawY }
+                        }
+                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) (1.0f - rx) else rx
+                        facePoints.add(mapOf("x" to finalX, "y" to ry))
+                    }
+                }
+
                 if (handDetected) {
                     try {
                         signClassifier?.classify(frameData.copyOfRange(0, 84))?.let { (letter, confidence) ->
                             runOnUiThread {
+                                val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
                                 if (confidence >= CONFIDENCE_THRESHOLD) {
                                     Log.d("MainActivity", "Predicted: $letter ($confidence)")
-                                    predictionSink?.success(mapOf("letter" to letter, "confidence" to confidence, "detected" to true, "landmarks" to handPointsList))
+                                    predictionSink?.success(mapOf("letter" to letter, "confidence" to confidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
                                 } else {
-                                    predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList))
+                                    predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
                                 }
                             }
                         }
@@ -243,13 +282,16 @@ class MainActivity : FlutterActivity() {
                     }
                 } else {
                     runOnUiThread {
-                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to false, "landmarks" to emptyList<List<Map<String, Float>>>()))
+                        val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
+                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to false, "landmarks" to emptyList<List<Map<String, Float>>>(), "expression" to currentExpression, "face" to facePoints))
                     }
                 }
             }
         }
         cameraExecutor = Executors.newSingleThreadExecutor()
     }
+
+
 
     private fun normalizeHandLandmarks(
         landmarks: List<List<NormalizedLandmark>>,
@@ -535,10 +577,11 @@ class MainActivity : FlutterActivity() {
                     statusBadge.visibility = View.GONE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
-                    // In record mode, show DATA, Flash, Timer, and CLIP
+                    // In record mode, show DATA, Flash, Timer, CLIP, and FACE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
+                    if (::faceButton.isInitialized) faceButton.visibility = View.VISIBLE
                     skeletonButton.visibility = View.GONE
                     powerButton.visibility = View.GONE
                     
@@ -564,6 +607,7 @@ class MainActivity : FlutterActivity() {
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.GONE
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
                     if (::clipButton.isInitialized) clipButton.visibility = View.GONE
+                    if (::faceButton.isInitialized) faceButton.visibility = View.GONE
                     skeletonButton.visibility = View.VISIBLE
                     powerButton.visibility = View.VISIBLE
                     
@@ -761,6 +805,21 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
 
+        faceButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
+            gravity = Gravity.CENTER
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            }
+            text = "FACE"
+            setOnClickListener { toggleFaceMode() }
+            visibility = View.GONE
+        }
+
         skeletonButton = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { topMargin = marginPx }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -790,6 +849,7 @@ class MainActivity : FlutterActivity() {
         cameraButtonsContainer.addView(topRowContainer)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
+        cameraButtonsContainer.addView(faceButton)
         cameraButtonsContainer.addView(skeletonButton)
         cameraButtonsContainer.addView(powerButton)
         cameraContainer.addView(cameraButtonsContainer)
@@ -807,6 +867,20 @@ class MainActivity : FlutterActivity() {
         }
         val status = if (isClipMode) "ON" else "OFF"
         Toast.makeText(this, "Clip Mode: $status", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleFaceMode() {
+        isFaceMode = !isFaceMode
+        runOnUiThread {
+            if (::faceButton.isInitialized) {
+                faceButton.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
+                }
+            }
+        }
+        val status = if (isFaceMode) "ON" else "OFF"
+        Toast.makeText(this, "Face Mode: $status", Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleFlash() {
@@ -992,6 +1066,7 @@ class MainActivity : FlutterActivity() {
     private fun startActualRecording() {
         isRecording = true
         recordedFrames.clear()
+        faceFrames.clear()
         timerText.text = "00:00.000"
         timerText.visibility = View.VISIBLE
         startTime = System.currentTimeMillis()
@@ -1008,17 +1083,38 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun saveRecordedData() {
-        if (recordedFrames.isEmpty()) return
         val label = labelInput.text.toString().trim().ifEmpty { "UNLABELED" }
-        try {
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val fileName = if (isClipMode) "${label}_clip_$timestamp.csv" else "${label}_$timestamp.csv"
-            val file = File(getExternalFilesDir(null), fileName)
-            FileOutputStream(file).use { output ->
-                recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+
+        if (recordedFrames.isNotEmpty()) {
+            try {
+                val fileName = if (isClipMode) "${label}_clip_$timestamp.csv" else "${label}_$timestamp.csv"
+                val file = File(getExternalFilesDir(null), fileName)
+                FileOutputStream(file).use { output ->
+                    recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                }
+                Toast.makeText(this, "Saved: $label (${recordedFrames.size} frames)", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Failed to save CSV", e)
+            } finally {
+                recordedFrames.clear()
             }
-            Toast.makeText(this, "Saved: $label (${recordedFrames.size} frames)", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) { Log.e("MainActivity", "Failed to save CSV", e) } finally { recordedFrames.clear() }
+        }
+
+        if (faceFrames.isNotEmpty()) {
+            try {
+                val faceFileName = "${label}_face_$timestamp.csv"
+                val faceFile = File(getExternalFilesDir(null), faceFileName)
+                FileOutputStream(faceFile).use { output ->
+                    faceFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                }
+                Toast.makeText(this, "Saved face: ${faceFrames.size} frames", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Failed to save face CSV", e)
+            } finally {
+                faceFrames.clear()
+            }
+        }
     }
 
     private fun updateRecordButtonUI() {
@@ -1076,7 +1172,13 @@ class MainActivity : FlutterActivity() {
         lastImageWidth = imageProxy.width; lastImageHeight = imageProxy.height
         val newRotation = imageProxy.imageInfo.rotationDegrees
         if (newRotation != lastRotationDegrees) { lastRotationDegrees = newRotation; Log.d("MainActivity", "Rotation: $lastRotationDegrees") }
-        detector?.detectLiveStream(imageProxy.toBitmap(), System.currentTimeMillis())
+        val bitmap = imageProxy.toBitmap()
+        val timestampMs = System.currentTimeMillis()
+        detector?.detectLiveStream(bitmap, timestampMs)
+        faceFrameCount++
+        if (faceFrameCount % 3L == 0L) {
+            faceExpressionHelper?.detect(bitmap, timestampMs)
+        }
         imageProxy.close()
     }
 
@@ -1085,6 +1187,7 @@ class MainActivity : FlutterActivity() {
         cameraExecutor.shutdown()
         detector?.close()
         signClassifier?.close()
+        faceExpressionHelper?.close()
     }
 
     class HandOverlayView(context: Context) : View(context) {
@@ -1092,6 +1195,9 @@ class MainActivity : FlutterActivity() {
         private var imageWidth = 0; private var imageHeight = 0; private var rotationDegrees = 0
         var isFrontCamera = true
         var isSkeletonVisible = true
+
+        private var faceLandmarks: List<Double> = emptyList()
+        private var faceLabel: String = "None"
 
         private data class TrailPoint(val x: Float, val y: Float, val ms: Long)
 
@@ -1111,6 +1217,29 @@ class MainActivity : FlutterActivity() {
             isAntiAlias = true
         }
 
+        private val faceDotPaint = Paint().apply {
+            color = Color.argb((0.7f * 255).toInt(), 255, 255, 255)
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        private val faceBoxPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+            isAntiAlias = true
+        }
+        private val faceTagTextPaint = Paint().apply {
+            color = Color.WHITE
+            textSize = 28f
+            isAntiAlias = true
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val faceTagBgPaint = Paint().apply {
+            color = Color.argb(180, 0, 0, 0)
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+
         private val connections = listOf(
             Pair(0, 1), Pair(1, 2), Pair(2, 3), Pair(3, 4), // Thumb
             Pair(0, 5), Pair(5, 6), Pair(6, 7), Pair(7, 8), // Index
@@ -1127,6 +1256,17 @@ class MainActivity : FlutterActivity() {
             rotationDegrees = rotation
             if (!isSkeletonVisible || handData.isEmpty()) {
                 trailHistory.clear()
+            }
+            invalidate()
+        }
+
+        fun updateFaceData(landmarks: List<Double>, label: String, imgWidth: Int = 0, imgHeight: Int = 0, rotation: Int = 0) {
+            faceLandmarks = landmarks
+            faceLabel = label
+            if (imgWidth > 0 && imgHeight > 0) {
+                imageWidth = imgWidth
+                imageHeight = imgHeight
+                rotationDegrees = rotation
             }
             invalidate()
         }
@@ -1252,6 +1392,68 @@ class MainActivity : FlutterActivity() {
                 }
                 for (point in pixelPoints) canvas.drawCircle(point.first, point.second, 8f, dotPaint)
                 canvas.drawText(hand.second, pixelPoints[0].first, pixelPoints[0].second + 60f, textPaint)
+            }
+
+            // 3. Draw face landmarks, bounding box, and label tag
+            if (faceLandmarks.isNotEmpty() && faceLabel != "None") {
+                var minX = Float.MAX_VALUE
+                var minY = Float.MAX_VALUE
+                var maxX = -Float.MAX_VALUE
+                var maxY = -Float.MAX_VALUE
+
+                for (i in faceLandmarks.indices step 2) {
+                    val rawX = faceLandmarks[i].toFloat()
+                    val rawY = faceLandmarks[i + 1].toFloat()
+                    var rx = rawX
+                    var ry = rawY
+                    when (rotationDegrees) {
+                        90 -> { rx = 1.0f - rawY; ry = rawX }
+                        270 -> { rx = rawY; ry = 1.0f - rawX }
+                        180 -> { rx = 1.0f - rawX; ry = 1.0f - rawY }
+                    }
+                    val finalX = if (isFrontCamera) (1.0f - rx) else rx
+                    val px = finalX * sW + oX
+                    val py = ry * sH + oY
+
+                    canvas.drawCircle(px, py, 1.5f, faceDotPaint)
+
+                    if (px < minX) minX = px
+                    if (px > maxX) maxX = px
+                    if (py < minY) minY = py
+                    if (py > maxY) maxY = py
+                }
+
+                canvas.drawRect(minX, minY, maxX, maxY, faceBoxPaint)
+
+                val paddingX = 8f
+                val paddingY = 4f
+                val textWidth = faceTagTextPaint.measureText(faceLabel)
+                val fontMetrics = faceTagTextPaint.fontMetrics
+                val textHeight = fontMetrics.descent - fontMetrics.ascent
+
+                val tagWidth = textWidth + paddingX * 2
+                val tagHeight = textHeight + paddingY * 2
+
+                var tagRight = maxX
+                var tagLeft = maxX - tagWidth
+                var tagBottom = minY
+                var tagTop = minY - tagHeight
+
+                if (tagTop < 0f) {
+                    tagTop = minY
+                    tagBottom = minY + tagHeight
+                }
+                if (tagLeft < 0f) {
+                    tagLeft = 0f
+                    tagRight = tagWidth
+                }
+
+                val tagRect = RectF(tagLeft, tagTop, tagRight, tagBottom)
+                canvas.drawRoundRect(tagRect, 6f, 6f, faceTagBgPaint)
+
+                val textX = tagLeft + paddingX
+                val textY = tagTop + paddingY - fontMetrics.ascent
+                canvas.drawText(faceLabel, textX, textY, faceTagTextPaint)
             }
         }
     }

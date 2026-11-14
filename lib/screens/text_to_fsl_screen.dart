@@ -39,79 +39,75 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: Column(
+        child: Stack(
           children: [
-            // Main area: white background with separate AvatarArea & floating controls
-            Expanded(
-              child: Stack(
+            // Full height avatar background
+            const Positioned.fill(
+              child: AvatarArea(),
+            ),
+
+            // Left side controls and "Type here" input floating over background
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Positioned.fill(
-                    child: AvatarArea(),
+                  _buildControlButton(
+                    label: 'Playback speed',
+                    onPressed: () {},
+                    child: const Text(
+                      '1.0x',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
-                  Positioned(
-                    left: 16,
-                    bottom: 4,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildControlButton(
-                          label: 'Playback speed',
-                          onPressed: () {},
-                          child: const Text(
-                            '1.0x',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                  const SizedBox(height: 10),
+                  _buildControlButton(
+                    label: 'Replay animation',
+                    onPressed: () {},
+                    child: const Icon(
+                      Icons.replay_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Text input field directly above bottom nav
+                  Container(
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD9D9D9),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.black, width: 1.5),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    alignment: Alignment.centerLeft,
+                    child: TextField(
+                      controller: _textController,
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontSize: 18,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Type here',
+                        hintStyle: TextStyle(
+                          color: Colors.black87,
+                          fontSize: 18,
                         ),
-                        const SizedBox(height: 12),
-                        _buildControlButton(
-                          label: 'Replay animation',
-                          onPressed: () {},
-                          child: const Icon(
-                            Icons.replay_rounded,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ),
-                      ],
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-
-            // Text input: pill-shaped text field directly above bottom nav
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Container(
-                height: 56,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCDCDC),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: Colors.black, width: 1.5),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                alignment: Alignment.centerLeft,
-                child: TextField(
-                  controller: _textController,
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontSize: 18,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'Type here',
-                    hintStyle: TextStyle(
-                      color: Colors.black87,
-                      fontSize: 18,
-                    ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
               ),
             ),
           ],
@@ -138,7 +134,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFF1E56D0),
+              color: const Color(0xFF16469D),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.black, width: 1.5),
             ),
@@ -151,12 +147,19 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   }
 }
 
-/// Separate composable/widget for the avatar area, containing an empty Box
+/// Separate composable/widget for the avatar area, displaying centered avatar
 class AvatarArea extends StatelessWidget {
   const AvatarArea({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.expand();
+    return Container(
+      color: Colors.white,
+      alignment: Alignment.center,
+      child: Image.asset(
+        'assets/images/avatar.png',
+        fit: BoxFit.contain,
+      ),
+    );
   }
 }
