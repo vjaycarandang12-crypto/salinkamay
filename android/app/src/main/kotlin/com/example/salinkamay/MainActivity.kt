@@ -106,6 +106,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var handOverlay: HandOverlayView
     private lateinit var timerText: TextView
     private lateinit var countdownText: TextView
+    private lateinit var recordHandChip: TextView
 
     private var selectedTimerSeconds = 0
     private var isCountingDown = false
@@ -219,6 +220,7 @@ class MainActivity : FlutterActivity() {
                 }
                 handOverlay.updateData(handData, lastImageWidth, lastImageHeight, lastRotationDegrees)
                 if (currentMode == "translate") updateStatusBadge(handDetected)
+                if (currentMode == "record") updateRecordHandChip(landmarks, handednesses)
             }
             if (isRecording && handDetected && !isClipMode) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
@@ -641,6 +643,7 @@ class MainActivity : FlutterActivity() {
                     recordButton.visibility = View.VISIBLE
                     timerText.visibility = View.GONE
                     statusBadge.visibility = View.GONE
+                    if (::recordHandChip.isInitialized) recordHandChip.visibility = View.VISIBLE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
                     // In record mode, show DATA, Flash, Timer, CLIP, and FACE
@@ -668,6 +671,7 @@ class MainActivity : FlutterActivity() {
                     recordButton.visibility = View.GONE
                     timerText.visibility = View.GONE
                     statusBadge.visibility = View.VISIBLE
+                    if (::recordHandChip.isInitialized) recordHandChip.visibility = View.GONE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.GONE
@@ -767,6 +771,32 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
         cameraContainer.addView(countdownText)
+
+        val chipMarginLeftPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, resources.displayMetrics).toInt()
+        val chipMarginTopPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
+
+        recordHandChip = TextView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.TOP or Gravity.START
+                setMargins(chipMarginLeftPx, chipMarginTopPx, 0, 0)
+            }
+            setPadding(
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt(),
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6f, resources.displayMetrics).toInt(),
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt(),
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6f, resources.displayMetrics).toInt()
+            )
+            text = "No Hand"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            background = GradientDrawable().apply {
+                setColor(0xCCEF4444.toInt())
+                cornerRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics)
+            }
+            visibility = View.GONE
+        }
+        cameraContainer.addView(recordHandChip)
     }
 
     private fun setupTranslationUI() {
@@ -1005,7 +1035,7 @@ class MainActivity : FlutterActivity() {
                 if (currentMode != "translate") {
                     viewFinder.visibility = View.VISIBLE
                     handOverlay.visibility = View.VISIBLE
-                    statusBadge.visibility = View.VISIBLE
+                    if (::recordHandChip.isInitialized && currentMode == "record") recordHandChip.visibility = View.VISIBLE
                 }
                 if (::flashButton.isInitialized) {
                     flashButton.alpha = 1.0f; skeletonButton.alpha = 1.0f
@@ -1022,7 +1052,7 @@ class MainActivity : FlutterActivity() {
                 if (currentMode != "translate") {
                     viewFinder.visibility = View.INVISIBLE
                     handOverlay.visibility = View.INVISIBLE
-                    statusBadge.visibility = View.GONE
+                    if (::recordHandChip.isInitialized) recordHandChip.visibility = View.GONE
                 }
                 if (::flashButton.isInitialized) {
                     flashButton.alpha = 0.5f; skeletonButton.alpha = 0.5f
@@ -1038,6 +1068,36 @@ class MainActivity : FlutterActivity() {
         }
         val status = if (isCameraEnabled) "ON" else "OFF"
         Toast.makeText(this, "Camera: $status", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateRecordHandChip(
+        landmarks: List<List<NormalizedLandmark>>,
+        handednesses: List<List<Category>>
+    ) {
+        if (!::recordHandChip.isInitialized) return
+        val count = landmarks.size
+        val textStr: String
+        val colorInt: Int
+        when {
+            count == 0 -> {
+                textStr = "No Hand"
+                colorInt = 0xCCEF4444.toInt()
+            }
+            count == 1 -> {
+                val category = handednesses.getOrNull(0)?.getOrNull(0)?.categoryName() ?: ""
+                val handName = if (category.contains("Left", ignoreCase = true)) "Left Hand"
+                else if (category.contains("Right", ignoreCase = true)) "Right Hand"
+                else "Right Hand"
+                textStr = handName
+                colorInt = 0xCC22C55E.toInt()
+            }
+            else -> {
+                textStr = "2 Hands"
+                colorInt = 0xCC2B6BFF.toInt()
+            }
+        }
+        recordHandChip.text = textStr
+        (recordHandChip.background as? GradientDrawable)?.setColor(colorInt)
     }
 
     private fun updateStatusBadge(detected: Boolean) {
