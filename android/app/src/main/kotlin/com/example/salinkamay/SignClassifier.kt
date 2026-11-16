@@ -2,7 +2,6 @@ package com.example.salinkamay
 
 import android.content.Context
 import android.util.Log
-import org.json.JSONObject
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
 import java.nio.MappedByteBuffer
@@ -10,20 +9,20 @@ import java.nio.channels.FileChannel
 
 class SignClassifier(context: Context) {
     private val interpreter: Interpreter
-    private val labelMap: Map<Int, String>
+    private val labels: List<String>
     private val numClasses: Int
 
     init {
         // Load the TFLite model from assets
-        interpreter = Interpreter(loadModelFile(context, "letter_model.tflite"))
+        interpreter = Interpreter(loadModelFile(context, "static_model.tflite"))
 
-        // Load and parse the label map from assets
-        labelMap = loadLabelMap(context, "label_map.json")
+        // Load and parse labels from labels.txt in assets
+        labels = loadLabels(context, "labels.txt")
 
-        // Dynamically get the output tensor class count (fallback to labelMap size)
+        // Dynamically get the output tensor class count (fallback to labels size)
         val shape = interpreter.getOutputTensor(0).shape()
-        numClasses = if (shape.size > 1 && shape[1] > 0) shape[1] else labelMap.size
-        Log.d("SignClassifier", "Initialized with numClasses = $numClasses, labelMap size = ${labelMap.size}")
+        numClasses = if (shape.size > 1 && shape[1] > 0) shape[1] else labels.size
+        Log.d("SignClassifier", "Initialized with numClasses = $numClasses, labels count = ${labels.size}")
     }
 
     @Throws(Exception::class)
@@ -36,18 +35,26 @@ class SignClassifier(context: Context) {
         return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
     }
 
-    private fun loadLabelMap(context: Context, labelPath: String): Map<Int, String> {
-        val jsonString = context.assets.open(labelPath).bufferedReader().use { it.readText() }
-        val jsonObject = JSONObject(jsonString)
-        val map = mutableMapOf<Int, String>()
-        jsonObject.keys().forEach { key ->
-            map[key.toInt()] = jsonObject.getString(key)
+    private fun loadLabels(context: Context, labelPath: String): List<String> {
+        return context.assets.open(labelPath).bufferedReader().useLines { lines ->
+            lines.map { it.trim() }.filter { it.isNotEmpty() }.toList()
         }
-        return map
     }
 
     fun classify(landmarks: FloatArray): Pair<String, Float>? {
         if (landmarks.size != 84) {
+            return null
+        }
+
+        // Skip all-zero frames (no hand)
+        var isAllZero = true
+        for (v in landmarks) {
+            if (v != 0f) {
+                isAllZero = false
+                break
+            }
+        }
+        if (isAllZero) {
             return null
         }
 
@@ -68,7 +75,7 @@ class SignClassifier(context: Context) {
                 }
             }
 
-            val letter = labelMap[maxIndex] ?: return null
+            val letter = labels.getOrNull(maxIndex) ?: return null
             Pair(letter, maxConfidence)
         } catch (e: Exception) {
             Log.e("SignClassifier", "Error running classification: ${e.message}", e)
