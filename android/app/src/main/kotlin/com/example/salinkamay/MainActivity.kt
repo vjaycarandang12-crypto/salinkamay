@@ -643,34 +643,43 @@ class MainActivity : FlutterActivity() {
         runOnUiThread {
             if (::labelInput.isInitialized && ::recordButton.isInitialized && ::statusBadge.isInitialized && 
                 ::cameraButtonsContainer.isInitialized && ::timerText.isInitialized) {
+                val margin16 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
+                val margin88 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 88f, resources.displayMetrics).toInt()
+                val labelHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 72f, resources.displayMetrics).toInt()
+
                 if (mode == "record") {
+                    val labelParams = labelInput.layoutParams as FrameLayout.LayoutParams
+                    labelParams.width = FrameLayout.LayoutParams.MATCH_PARENT
+                    labelParams.height = labelHeight
+                    labelParams.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    labelParams.setMargins(margin16, 0, margin88, 0)
+                    labelInput.layoutParams = labelParams
                     labelInput.visibility = View.VISIBLE
+
                     recordButton.visibility = View.VISIBLE
                     timerText.visibility = View.GONE
                     statusBadge.visibility = View.GONE
-                    if (::recordHandChip.isInitialized) recordHandChip.visibility = View.VISIBLE
+                    if (::recordHandChip.isInitialized) {
+                        val chipParams = recordHandChip.layoutParams as FrameLayout.LayoutParams
+                        chipParams.gravity = Gravity.TOP or Gravity.START
+                        chipParams.setMargins(margin16, margin16, 0, 0)
+                        recordHandChip.layoutParams = chipParams
+                        recordHandChip.visibility = View.VISIBLE
+                    }
+
+                    val btnParams = cameraButtonsContainer.layoutParams as FrameLayout.LayoutParams
+                    btnParams.gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                    btnParams.setMargins(0, 0, margin16, 0)
+                    cameraButtonsContainer.layoutParams = btnParams
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
-                    // In record mode, show DATA, Flash, Timer, CLIP, and FACE
+                    if (::flashButton.isInitialized) flashButton.visibility = View.VISIBLE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.VISIBLE
+                    if (::faceButton.isInitialized) faceButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
-                    if (::faceButton.isInitialized) faceButton.visibility = View.VISIBLE
-                    skeletonButton.visibility = View.GONE
-                    powerButton.visibility = View.GONE
-                    
-                    // Position buttons below the AppBar (approx 60dp)
-                    val buttonMarginTop = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
-                    val sideMarginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, resources.displayMetrics).toInt()
-                    val btnParams = cameraButtonsContainer.layoutParams as FrameLayout.LayoutParams
-                    btnParams.setMargins(0, buttonMarginTop, sideMarginPx, 0)
-                    cameraButtonsContainer.layoutParams = btnParams
-
-                    // Push label input lower to avoid overlapping with buttons
-                    val labelMarginTop = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 230f, resources.displayMetrics).toInt()
-                    val labelParams = labelInput.layoutParams as FrameLayout.LayoutParams
-                    labelParams.topMargin = labelMarginTop
-                    labelInput.layoutParams = labelParams
+                    if (::skeletonButton.isInitialized) skeletonButton.visibility = View.GONE
+                    if (::powerButton.isInitialized) powerButton.visibility = View.GONE
                 } else {
                     labelInput.visibility = View.GONE
                     recordButton.visibility = View.GONE
@@ -679,16 +688,17 @@ class MainActivity : FlutterActivity() {
                     if (::recordHandChip.isInitialized) recordHandChip.visibility = View.GONE
                     cameraButtonsContainer.visibility = View.VISIBLE
                     
+                    if (::flashButton.isInitialized) flashButton.visibility = View.VISIBLE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.GONE
+                    if (::faceButton.isInitialized) faceButton.visibility = View.GONE
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
                     if (::clipButton.isInitialized) clipButton.visibility = View.GONE
-                    if (::faceButton.isInitialized) faceButton.visibility = View.GONE
-                    skeletonButton.visibility = View.VISIBLE
-                    powerButton.visibility = View.VISIBLE
+                    if (::skeletonButton.isInitialized) skeletonButton.visibility = View.VISIBLE
+                    if (::powerButton.isInitialized) powerButton.visibility = View.VISIBLE
                     
-                    // Reset margins for translate mode (12dp from edges)
                     val marginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
                     val btnParams = cameraButtonsContainer.layoutParams as FrameLayout.LayoutParams
+                    btnParams.gravity = Gravity.TOP or Gravity.END
                     btnParams.setMargins(0, marginPx, marginPx, 0)
                     cameraButtonsContainer.layoutParams = btnParams
 
@@ -730,27 +740,45 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun setupRecordingUI() {
-        val paddingPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
-        val labelTopMarginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 100f, resources.displayMetrics).toInt()
+        val labelHeightPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 72f, resources.displayMetrics).toInt()
+        val labelMarginLeftPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
+        val labelMarginRightPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 88f, resources.displayMetrics).toInt()
+        val cornerRadius24Px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, resources.displayMetrics)
+        val horizontalPaddingPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20f, resources.displayMetrics).toInt()
+
         labelInput = EditText(this).apply {
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.TOP; setMargins(paddingPx, labelTopMarginPx, paddingPx, 0)
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, labelHeightPx).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setMargins(labelMarginLeftPx, 0, labelMarginRightPx, 0)
             }
-            hint = "Enter Sign Label"; setHintTextColor(0xAAFFFFFF.toInt()); setTextColor(Color.WHITE)
-            setBackgroundColor(0x66000000); setPadding(30, 30, 30, 30); setSingleLine(true); visibility = View.GONE
+            hint = "Enter Sign Label"
+            setHintTextColor(0xAAFFFFFF.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 26f
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(0x66000000)
+                cornerRadius = cornerRadius24Px
+            }
+            setPadding(horizontalPaddingPx, 0, horizontalPaddingPx, 0)
+            setSingleLine(true)
+            visibility = View.GONE
             isEnabled = true
         }
         cameraContainer.addView(labelInput)
         
-        // Resize record button: make it bigger (e.g., 96dp instead of 72dp)
-        val buttonSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 96f, resources.displayMetrics).toInt()
+        val recordButtonSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 96f, resources.displayMetrics).toInt()
+        val recordBottomMargin = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, resources.displayMetrics).toInt()
         recordButton = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(buttonSize, buttonSize).apply {
-                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; bottomMargin = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, resources.displayMetrics).toInt()
+            layoutParams = FrameLayout.LayoutParams(recordButtonSize, recordButtonSize).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = recordBottomMargin
             }
-            visibility = View.GONE; setOnClickListener { toggleRecording() }
+            visibility = View.GONE
+            setOnClickListener { toggleRecording() }
         }
-        updateRecordButtonUI(); cameraContainer.addView(recordButton)
+        updateRecordButtonUI()
+        cameraContainer.addView(recordButton)
 
         timerText = TextView(this).apply {
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -777,13 +805,12 @@ class MainActivity : FlutterActivity() {
         }
         cameraContainer.addView(countdownText)
 
-        val chipMarginLeftPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, resources.displayMetrics).toInt()
-        val chipMarginTopPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
+        val chipMarginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
 
         recordHandChip = TextView(this).apply {
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.TOP or Gravity.START
-                setMargins(chipMarginLeftPx, chipMarginTopPx, 0, 0)
+                setMargins(chipMarginPx, chipMarginPx, 0, 0)
             }
             setPadding(
                 TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt(),
@@ -806,13 +833,17 @@ class MainActivity : FlutterActivity() {
 
     private fun setupTranslationUI() {
         val marginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
-        val buttonSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 44f, resources.displayMetrics).toInt()
-        val buttonPadding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10f, resources.displayMetrics).toInt()
+        val margin16 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
+        val buttonSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 56f, resources.displayMetrics).toInt()
+        val gap12 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
+        val buttonPadding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, resources.displayMetrics).toInt()
 
         statusBadge = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.TOP or Gravity.START; setMargins(marginPx, marginPx, 0, 0)
+                gravity = Gravity.TOP or Gravity.START
+                setMargins(marginPx, marginPx, 0, 0)
             }
             setPadding(24, 16, 24, 16)
             background = GradientDrawable().apply { setColor(0xFF2B6BFF.toInt()); cornerRadius = 40f }
@@ -824,44 +855,26 @@ class MainActivity : FlutterActivity() {
         }
         statusBadge.addView(statusDot)
         statusText = TextView(this).apply {
-            text = "No Hand detected"; setTextColor(Color.WHITE); textSize = 12f
+            text = "No Hand detected"
+            setTextColor(Color.WHITE)
+            textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        statusBadge.addView(statusText); cameraContainer.addView(statusBadge)
+        statusBadge.addView(statusText)
+        cameraContainer.addView(statusBadge)
 
         // Native camera control buttons
         cameraButtonsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.TOP or Gravity.END; setMargins(0, marginPx, marginPx, 0)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                setMargins(0, 0, margin16, 0)
             }
-            visibility = View.GONE
-        }
-        
-        val topRowContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = marginPx
-            }
-        }
-
-        datasetButton = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { rightMargin = marginPx }
-            gravity = Gravity.CENTER
-            textSize = 11f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x66000000)
-            }
-            text = "DATA"
-            setOnClickListener { openDatasetManager() }
             visibility = View.GONE
         }
 
         flashButton = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize)
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
             background = GradientDrawable().apply {
@@ -873,13 +886,40 @@ class MainActivity : FlutterActivity() {
             setOnClickListener { toggleFlash() }
         }
 
-        topRowContainer.addView(datasetButton)
-        topRowContainer.addView(flashButton)
+        datasetButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x66000000)
+            }
+            text = "DATA"
+            setOnClickListener { openDatasetManager() }
+            visibility = View.GONE
+        }
+
+        faceButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            }
+            text = "FACE"
+            setOnClickListener { toggleFaceMode() }
+            visibility = View.GONE
+        }
 
         timerButton = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             gravity = Gravity.CENTER
-            textSize = 11f
+            textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
@@ -892,9 +932,9 @@ class MainActivity : FlutterActivity() {
         }
 
         clipButton = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             gravity = Gravity.CENTER
-            textSize = 11f
+            textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
@@ -906,23 +946,8 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
 
-        faceButton = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = marginPx }
-            gravity = Gravity.CENTER
-            textSize = 11f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
-            text = "FACE"
-            setOnClickListener { toggleFaceMode() }
-            visibility = View.GONE
-        }
-
         skeletonButton = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { topMargin = marginPx }
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
             background = GradientDrawable().apply {
@@ -935,7 +960,7 @@ class MainActivity : FlutterActivity() {
         }
 
         powerButton = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { topMargin = marginPx }
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
             background = GradientDrawable().apply {
@@ -947,7 +972,8 @@ class MainActivity : FlutterActivity() {
             setOnClickListener { toggleCameraActiveState() }
         }
         
-        cameraButtonsContainer.addView(topRowContainer)
+        cameraButtonsContainer.addView(flashButton)
+        cameraButtonsContainer.addView(datasetButton)
         cameraButtonsContainer.addView(faceButton)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
