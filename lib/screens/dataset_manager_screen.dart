@@ -134,6 +134,16 @@ class _DatasetManagerScreenState extends State<DatasetManagerScreen> {
       final label = name.substring(0, idx);
       return _ParsedFilename(label.isEmpty ? 'UNLABELED' : label, true);
     } else {
+      final match4 = RegExp(r'^(.*)_\d{8}_\d{6}_\d+$').firstMatch(name);
+      if (match4 != null && match4.group(1)!.isNotEmpty) {
+        return _ParsedFilename(match4.group(1)!, false);
+      }
+
+      final match3 = RegExp(r'^(.*)_\d{8}_\d{6}$').firstMatch(name);
+      if (match3 != null && match3.group(1)!.isNotEmpty) {
+        return _ParsedFilename(match3.group(1)!, false);
+      }
+
       final parts = name.split('_');
       if (parts.length >= 3) {
         final label = parts.sublist(0, parts.length - 2).join('_');

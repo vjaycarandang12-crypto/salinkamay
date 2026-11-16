@@ -225,6 +225,11 @@ class MainActivity : FlutterActivity() {
             if (isRecording && handDetected && !isClipMode) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
                 recordedFrames.add(frameData.toList())
+                if (recordedFrames.size == 30) {
+                    val batch = ArrayList(recordedFrames)
+                    recordedFrames.clear()
+                    saveStatic30FrameBatch(batch)
+                }
             }
             val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && isRecording))
             if (isSegmentDetectionActive) {
@@ -943,9 +948,9 @@ class MainActivity : FlutterActivity() {
         }
         
         cameraButtonsContainer.addView(topRowContainer)
+        cameraButtonsContainer.addView(faceButton)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
-        cameraButtonsContainer.addView(faceButton)
         cameraButtonsContainer.addView(skeletonButton)
         cameraButtonsContainer.addView(powerButton)
         cameraContainer.addView(cameraButtonsContainer)
@@ -1214,10 +1219,41 @@ class MainActivity : FlutterActivity() {
         missedFrameCounter = 0
         prevHandFrame = null
         rollingBuffer.clear()
+        if (!isClipMode) {
+            recordedFrames.clear()
+        }
         timerText.visibility = View.GONE
         timerHandler.removeCallbacks(timerRunnable)
         saveRecordedData()
         updateRecordButtonUI()
+    }
+
+    private fun saveStatic30FrameBatch(frames: List<List<Float>>) {
+        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim().ifEmpty { "UNLABELED" } else "UNLABELED"
+        var date = Date()
+        val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+        val externalDir = getExternalFilesDir(null)
+
+        var file: File
+        do {
+            val timestamp = sdf.format(date)
+            val fileName = "${label}_$timestamp.csv"
+            file = File(externalDir, fileName)
+            if (file.exists()) {
+                date = Date(date.time + 1000L)
+            }
+        } while (file.exists())
+
+        try {
+            FileOutputStream(file).use { output ->
+                frames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+            }
+            runOnUiThread {
+                Toast.makeText(this, "Saved: $label (30 frames)", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Failed to save static CSV batch", e)
+        }
     }
 
     private fun saveRecordedData() {
