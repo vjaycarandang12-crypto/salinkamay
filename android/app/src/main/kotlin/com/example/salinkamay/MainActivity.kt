@@ -341,7 +341,7 @@ class MainActivity : FlutterActivity() {
                         Log.i("CLIP", "cooldown skip")
                     }
                     try {
-                        signClassifier?.classify(frameData.copyOfRange(0, 84))?.let { (letter, confidence) ->
+                        signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
                             if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
                             runOnUiThread {
                                 val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
@@ -562,7 +562,7 @@ class MainActivity : FlutterActivity() {
 
                     runOnUiThread {
                         if (accepted) {
-                            predictionSink?.success(mapOf("motion" to topLabel))
+                            predictionSink?.success(mapOf("motion" to topLabel, "confidence" to maxProb))
                         }
                         Toast.makeText(this, if (accepted) "Motion: $topLabel" else "CLIP ignored", Toast.LENGTH_SHORT).show()
                     }

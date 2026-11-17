@@ -194,7 +194,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           if (event is Map) {
             final motion = event['motion'] as String?;
             if (motion != null && motion.isNotEmpty) {
-              _handleMotionLetter(motion);
+              final motionConfidence = (event['confidence'] as num?)?.toDouble();
+              _handleMotionLetter(motion, motionConfidence);
               return;
             }
 
@@ -318,7 +319,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     });
   }
 
-  void _handleMotionLetter(String m) {
+  void _handleMotionLetter(String m, double? confidence) {
     List<String> startLetters;
     final lowerM = m.toLowerCase();
     if (lowerM == 'j') {
@@ -359,7 +360,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       final letterToAdd = (lowerM == 'ñ') ? 'Ñ' : m.toUpperCase();
       _recognizedWords.add(letterToAdd + _faceExpression);
       _detectedLetter = letterToAdd;
-      _detectedConfidence = null;
+      _detectedConfidence = confidence;
       _motionHoldUntil = DateTime.now().add(const Duration(milliseconds: MOTION_DISPLAY_MS));
       _resetHoldLock();
     });

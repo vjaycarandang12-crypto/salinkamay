@@ -7,7 +7,10 @@ import java.io.FileInputStream
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
-class SignClassifier(context: Context) {
+class SignClassifier(
+    context: Context,
+    var twoHandLabels: Set<String> = setOf()
+) {
     private val interpreter: Interpreter
     private val labels: List<String>
     private val numClasses: Int
@@ -41,7 +44,11 @@ class SignClassifier(context: Context) {
         }
     }
 
-    fun classify(landmarks: FloatArray): Pair<String, Float>? {
+    fun classify(
+        landmarks: FloatArray,
+        handCount: Int = 1,
+        customTwoHandLabels: Set<String>? = null
+    ): Pair<String, Float>? {
         if (landmarks.size != 84) {
             return null
         }
@@ -65,16 +72,28 @@ class SignClassifier(context: Context) {
             interpreter.run(input, output)
 
             val results = output[0]
-            var maxIndex = 0
+            var maxIndex = -1
             var maxConfidence = -1.0f
 
+            val activeTwoHandLabels = customTwoHandLabels ?: twoHandLabels
+
             results.forEachIndexed { index, confidence ->
-                if (confidence > maxConfidence) {
-                    maxConfidence = confidence
-                    maxIndex = index
+                val label = labels.getOrNull(index)
+                if (label != null) {
+                    val isAllowed = if (handCount >= 2) {
+                        activeTwoHandLabels.contains(label)
+                    } else {
+                        true // If 1 hand is detected, accept any label
+                    }
+
+                    if (isAllowed && confidence > maxConfidence) {
+                        maxConfidence = confidence
+                        maxIndex = index
+                    }
                 }
             }
 
+            if (maxIndex < 0) return null
             val letter = labels.getOrNull(maxIndex) ?: return null
             Pair(letter, maxConfidence)
         } catch (e: Exception) {
