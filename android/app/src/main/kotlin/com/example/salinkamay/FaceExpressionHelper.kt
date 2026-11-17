@@ -97,12 +97,7 @@ class FaceExpressionHelper(
 
         if (faceLandmarksList.isNotEmpty()) {
             val firstFaceLandmarks = faceLandmarksList[0]
-            val flatLandmarks = ArrayList<Double>(firstFaceLandmarks.size * 2)
-            for (lm in firstFaceLandmarks) {
-                flatLandmarks.add(lm.x().toDouble())
-                flatLandmarks.add(lm.y().toDouble())
-            }
-            currentLandmarks = flatLandmarks
+            currentLandmarks = firstFaceLandmarks.flatMap { listOf(it.x().toDouble(), it.y().toDouble()) }
 
             var detectedLabel = "Neutral"
 

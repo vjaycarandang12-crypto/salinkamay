@@ -50,6 +50,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
+import android.net.Uri
+import android.media.MediaPlayer
+import android.view.TextureView
+import android.graphics.SurfaceTexture
+import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -114,10 +119,20 @@ class MainActivity : FlutterActivity() {
     private lateinit var timerButton: TextView
     private lateinit var clipButton: TextView
     private lateinit var faceButton: TextView
+    private lateinit var importButton: TextView
     private lateinit var skeletonButton: ImageButton
     private lateinit var powerButton: ImageButton
     private lateinit var handOverlay: HandOverlayView
     private lateinit var timerText: TextView
+
+    private var isVideoImportActive = false
+    private var importedSavedCount = 0
+    private var mediaPlayer: MediaPlayer? = null
+    private var videoTextureView: TextureView? = null
+    private var videoFrameHandler: Handler? = null
+    private var videoFrameRunnable: Runnable? = null
+    private var videoUri: Uri? = null
+    private val VIDEO_PICKER_REQUEST_CODE = 200
     private lateinit var countdownText: TextView
     private lateinit var recordHandChip: TextView
 
@@ -236,7 +251,7 @@ class MainActivity : FlutterActivity() {
                 if (currentMode == "translate") updateStatusBadge(handDetected)
                 if (currentMode == "record") updateRecordHandChip(landmarks, handednesses)
             }
-            if (isRecording && handDetected && !isClipMode) {
+            if (isRecording && handDetected && !isClipMode && !isVideoImportActive) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
                 recordedFrames.add(frameData.toList())
                 if (recordedFrames.size == 30) {
@@ -245,7 +260,38 @@ class MainActivity : FlutterActivity() {
                     saveStatic30FrameBatch(batch)
                 }
             }
-            val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && isRecording))
+            if (isVideoImportActive) {
+                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+                val canSave = label.isNotEmpty() && (isRecording || isClipMode)
+
+                if (handDetected && canSave) {
+                    val frameData = normalizeHandLandmarks(landmarks, handednesses)
+
+                    if (!isClipMode) {
+                        recordedFrames.add(frameData.toList())
+                        importedSavedCount++
+                        val count = importedSavedCount
+                        runOnUiThread {
+                            if (::recordHandChip.isInitialized) {
+                                recordHandChip.text = "Saved: $count frames"
+                            }
+                        }
+                        if (recordedFrames.size == 30) {
+                            val batch = ArrayList(recordedFrames)
+                            recordedFrames.clear()
+                            saveStatic30FrameBatch(batch)
+                        }
+                    }
+
+                    if (isFaceMode) {
+                        val blendshapes = faceExpressionHelper?.currentBlendshapes
+                        if (blendshapes != null && blendshapes.size == 52) {
+                            faceFrames.add(blendshapes.toList())
+                        }
+                    }
+                }
+            }
+            val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && (isRecording || isVideoImportActive)))
             if (isSegmentDetectionActive) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
 
@@ -310,7 +356,7 @@ class MainActivity : FlutterActivity() {
                             270 -> { rx = landmark.y(); ry = 1.0f - landmark.x() }
                             180 -> { rx = 1.0f - landmark.x(); ry = 1.0f - landmark.y() }
                         }
-                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) (1.0f - rx) else rx
+                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
                         mapOf("x" to finalX, "y" to ry)
                     }
                     handPointsList.add(handPoints)
@@ -329,7 +375,7 @@ class MainActivity : FlutterActivity() {
                             270 -> { rx = rawY; ry = 1.0f - rawX }
                             180 -> { rx = 1.0f - rawX; ry = 1.0f - rawY }
                         }
-                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) (1.0f - rx) else rx
+                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
                         facePoints.add(mapOf("x" to finalX, "y" to ry))
                     }
                 }
@@ -397,7 +443,7 @@ class MainActivity : FlutterActivity() {
                 270 -> { rx = wristY; ry = 1.0f - wristX }
                 180 -> { rx = 1.0f - wristX; ry = 1.0f - wristY }
             }
-            val finalWristX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) (1.0f - rx) else rx
+            val finalWristX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
             val finalWristY = ry
 
             frameData[wristOffset] = finalWristX
@@ -485,13 +531,21 @@ class MainActivity : FlutterActivity() {
 
         if (currentMode == "record" && isClipMode) {
             runOnUiThread {
-                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim().ifEmpty { "UNLABELED" } else "UNLABELED"
+                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+                if (label.isEmpty()) return@runOnUiThread
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
                 val fileName = "${label}_clip_$timestamp.csv"
                 try {
                     val file = File(getExternalFilesDir(null), fileName)
                     FileOutputStream(file).use { output ->
                         resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                    }
+                    if (isVideoImportActive) {
+                        importedSavedCount += resampled.size
+                        val count = importedSavedCount
+                        if (::recordHandChip.isInitialized) {
+                            recordHandChip.text = "Saved: $count frames"
+                        }
                     }
                     Toast.makeText(this, "Saved clip: $label", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
@@ -775,6 +829,7 @@ class MainActivity : FlutterActivity() {
                     if (::flashButton.isInitialized) flashButton.visibility = View.VISIBLE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.VISIBLE
                     if (::faceButton.isInitialized) faceButton.visibility = View.VISIBLE
+                    if (::importButton.isInitialized) importButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
                     if (::skeletonButton.isInitialized) skeletonButton.visibility = View.GONE
@@ -790,6 +845,7 @@ class MainActivity : FlutterActivity() {
                     if (::flashButton.isInitialized) flashButton.visibility = View.VISIBLE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.GONE
                     if (::faceButton.isInitialized) faceButton.visibility = View.GONE
+                    if (::importButton.isInitialized) importButton.visibility = View.GONE
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
                     if (::clipButton.isInitialized) clipButton.visibility = View.GONE
                     if (::skeletonButton.isInitialized) skeletonButton.visibility = View.VISIBLE
@@ -1015,6 +1071,21 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
 
+        importButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
+            gravity = Gravity.CENTER
+            textSize = 10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isVideoImportActive) 0xFF2B6BFF.toInt() else 0x66000000)
+            }
+            text = "IMPORT"
+            setOnClickListener { toggleVideoImport() }
+            visibility = View.GONE
+        }
+
         timerButton = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             gravity = Gravity.CENTER
@@ -1074,6 +1145,7 @@ class MainActivity : FlutterActivity() {
         cameraButtonsContainer.addView(flashButton)
         cameraButtonsContainer.addView(datasetButton)
         cameraButtonsContainer.addView(faceButton)
+        cameraButtonsContainer.addView(importButton)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
         cameraButtonsContainer.addView(skeletonButton)
@@ -1109,6 +1181,220 @@ class MainActivity : FlutterActivity() {
         Toast.makeText(this, "Face Mode: $status", Toast.LENGTH_SHORT).show()
     }
 
+    private fun toggleVideoImport() {
+        if (isVideoImportActive) {
+            stopVideoImport()
+        } else {
+            try {
+                val intent = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).apply {
+                    type = "video/*"
+                }
+                startActivityForResult(intent, VIDEO_PICKER_REQUEST_CODE)
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Error launching video picker", e)
+                Toast.makeText(this, "Failed to open video picker", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VIDEO_PICKER_REQUEST_CODE && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                startVideoImport(uri)
+            }
+        }
+    }
+
+    private fun startVideoImport(uri: Uri) {
+        stopCamera()
+        isVideoImportActive = true
+        videoUri = uri
+        handOverlay.isFrontCamera = false
+
+        runOnUiThread {
+            if (::importButton.isInitialized) {
+                importButton.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xFF2B6BFF.toInt())
+                }
+            }
+            viewFinder.visibility = View.INVISIBLE
+
+            if (videoTextureView == null) {
+                videoTextureView = TextureView(this).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                }
+                val handOverlayIndex = cameraContainer.indexOfChild(handOverlay)
+                if (handOverlayIndex >= 0) {
+                    cameraContainer.addView(videoTextureView, handOverlayIndex)
+                } else {
+                    cameraContainer.addView(videoTextureView, 0)
+                }
+            } else {
+                videoTextureView?.visibility = View.VISIBLE
+            }
+
+            videoTextureView?.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                    playImportedVideo(surface, uri)
+                }
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                    mediaPlayer?.let { mp ->
+                        if (mp.videoWidth > 0 && mp.videoHeight > 0) {
+                            adjustTextureViewSize(mp.videoWidth, mp.videoHeight)
+                        }
+                    }
+                }
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+            }
+
+            if (videoTextureView?.isAvailable == true) {
+                videoTextureView?.surfaceTexture?.let { playImportedVideo(it, uri) }
+            }
+        }
+    }
+
+    private fun playImportedVideo(surfaceTexture: SurfaceTexture, uri: Uri) {
+        try {
+            mediaPlayer?.release()
+            importedSavedCount = 0
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(applicationContext, uri)
+                setSurface(Surface(surfaceTexture))
+                isLooping = false
+                setOnVideoSizeChangedListener { _, videoWidth, videoHeight ->
+                    adjustTextureViewSize(videoWidth, videoHeight)
+                }
+                setOnCompletionListener {
+                    onImportedVideoCompleted()
+                }
+                prepare()
+                start()
+                if (videoWidth > 0 && videoHeight > 0) {
+                    adjustTextureViewSize(videoWidth, videoHeight)
+                }
+            }
+            startVideoFrameProcessing()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Error playing imported video", e)
+            runOnUiThread {
+                Toast.makeText(this, "Failed to play video", Toast.LENGTH_SHORT).show()
+                stopVideoImport()
+            }
+        }
+    }
+
+    private fun onImportedVideoCompleted() {
+        stopVideoFrameProcessing()
+        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        val isLabelValid = label.isNotEmpty()
+
+        if (isLabelValid) {
+            if (isClipMode && activeSegment.isNotEmpty()) {
+                finishSegment(idleFramesToTrim = 0)
+            } else if (recordedFrames.isNotEmpty() || faceFrames.isNotEmpty()) {
+                saveRecordedData()
+            }
+        } else {
+            recordedFrames.clear()
+            faceFrames.clear()
+            activeSegment.clear()
+        }
+
+        val totalSaved = importedSavedCount
+        isRecording = false
+        updateRecordButtonUI()
+
+        runOnUiThread {
+            Toast.makeText(this, "Done", Toast.LENGTH_SHORT).show()
+            if (::recordHandChip.isInitialized) {
+                recordHandChip.text = "Done ($totalSaved saved)"
+            }
+        }
+    }
+
+    private fun adjustTextureViewSize(videoWidth: Int, videoHeight: Int) {
+        val textureView = videoTextureView ?: return
+        val viewWidth = cameraContainer.width.toFloat()
+        val viewHeight = cameraContainer.height.toFloat()
+        if (viewWidth == 0f || viewHeight == 0f || videoWidth <= 0 || videoHeight <= 0) return
+
+        val scale = Math.max(viewWidth / videoWidth.toFloat(), viewHeight / videoHeight.toFloat())
+        val fillWidth = videoWidth.toFloat() * scale
+        val fillHeight = videoHeight.toFloat() * scale
+
+        val matrix = android.graphics.Matrix()
+        matrix.setScale(fillWidth / viewWidth, fillHeight / viewHeight, viewWidth / 2f, viewHeight / 2f)
+        textureView.setTransform(matrix)
+    }
+
+    private fun startVideoFrameProcessing() {
+        stopVideoFrameProcessing()
+        videoFrameHandler = Handler(Looper.getMainLooper())
+        videoFrameRunnable = object : Runnable {
+            override fun run() {
+                if (!isVideoImportActive) return
+                val textureView = videoTextureView
+                val mp = mediaPlayer
+                if (textureView != null && mp != null && mp.isPlaying) {
+                    val bitmap = textureView.bitmap
+                    if (bitmap != null) {
+                        lastImageWidth = bitmap.width
+                        lastImageHeight = bitmap.height
+                        lastRotationDegrees = 0
+                        val timestampMs = System.currentTimeMillis()
+
+                        detector?.detectLiveStream(bitmap, timestampMs)
+                        faceExpressionHelper?.detect(bitmap, timestampMs)
+                    }
+                }
+                videoFrameHandler?.postDelayed(this, 33L)
+            }
+        }
+        videoFrameHandler?.post(videoFrameRunnable!!)
+    }
+
+    private fun stopVideoFrameProcessing() {
+        videoFrameRunnable?.let { videoFrameHandler?.removeCallbacks(it) }
+        videoFrameRunnable = null
+        videoFrameHandler = null
+    }
+
+    private fun stopVideoImport() {
+        isVideoImportActive = false
+        stopVideoFrameProcessing()
+        handOverlay.isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA)
+
+        try {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Error stopping mediaPlayer", e)
+        }
+
+        runOnUiThread {
+            videoTextureView?.visibility = View.GONE
+            viewFinder.visibility = View.VISIBLE
+
+            if (::importButton.isInitialized) {
+                importButton.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x66000000)
+                }
+            }
+            if (isCameraEnabled) {
+                startCamera(useTexture = (currentMode == "translate"))
+            }
+        }
+    }
+
     private fun toggleFlash() {
         updateFlash(!isFlashOn)
     }
@@ -1136,7 +1422,7 @@ class MainActivity : FlutterActivity() {
         } else {
             CameraSelector.DEFAULT_FRONT_CAMERA
         }
-        handOverlay.isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA)
+        handOverlay.isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive)
         startCamera(useTexture = (currentMode == "translate"))
     }
 
@@ -1354,7 +1640,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun saveStatic30FrameBatch(frames: List<List<Float>>) {
-        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim().ifEmpty { "UNLABELED" } else "UNLABELED"
+        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        if (label.isEmpty()) return
         var date = Date()
         val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
         val externalDir = getExternalFilesDir(null)
@@ -1382,7 +1669,12 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun saveRecordedData() {
-        val label = labelInput.text.toString().trim().ifEmpty { "UNLABELED" }
+        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        if (label.isEmpty()) {
+            recordedFrames.clear()
+            faceFrames.clear()
+            return
+        }
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
 
         if (recordedFrames.isNotEmpty()) {
@@ -1511,6 +1803,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopVideoImport()
         cameraExecutor.shutdown()
         detector?.close()
         signClassifier?.close()
