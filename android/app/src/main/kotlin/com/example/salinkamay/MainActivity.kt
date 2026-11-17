@@ -5,6 +5,10 @@ import android.content.pm.PackageManager
 import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import org.tensorflow.lite.Interpreter
+import java.io.FileInputStream
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
@@ -66,8 +70,12 @@ private const val MIN_SEGMENT_FRAMES = 5
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
+    private val segmentStaticLetters = mutableListOf<String>()
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
+
+    private var clipInterpreter: Interpreter? = null
+    private var clipLabels: List<String> = emptyList()
 
     private val rollingBuffer = ArrayDeque<FloatArray>()
     private val rollingBuffer30 = ArrayDeque<FloatArray>()
@@ -149,6 +157,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setupCameraContainer()
+        initClipModel()
         signClassifier = SignClassifier(this)
         faceExpressionHelper = FaceExpressionHelper(this) { _ ->
             if (isRecording && isFaceMode) {
@@ -254,6 +263,7 @@ class MainActivity : FlutterActivity() {
                             isSegmentCollecting = true
                             idleFrameCounter = 0
                             activeSegment.clear()
+                            segmentStaticLetters.clear()
                             val preRollCount = minOf(5, rollingBuffer.size)
                             val bufferList = rollingBuffer.toList()
                             for (k in (bufferList.size - preRollCount) until bufferList.size) {
@@ -475,8 +485,47 @@ class MainActivity : FlutterActivity() {
             }
         } else {
             Log.d("MainActivity", "Segment captured: $originalLength frames")
-            runOnUiThread {
-                Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+            val interpreter = clipInterpreter
+            if (interpreter != null) {
+                try {
+                    val input = arrayOf(resampled.toTypedArray())
+                    val output = Array(1) { FloatArray(3) }
+                    interpreter.run(input, output)
+
+                    val probs = output[0]
+                    var maxIdx = 0
+                    var maxProb = probs[0]
+                    for (i in 1 until probs.size) {
+                        if (probs[i] > maxProb) {
+                            maxProb = probs[i]
+                            maxIdx = i
+                        }
+                    }
+
+                    val topLabel = if (maxIdx in clipLabels.indices) clipLabels[maxIdx] else "Unknown"
+                    val topProbStr = String.format(Locale.US, "%.4f", maxProb)
+                    val probsStr = clipLabels.indices.map { idx ->
+                        val l = clipLabels[idx]
+                        val p = if (idx < probs.size) String.format(Locale.US, "%.4f", probs[idx]) else "0.0000"
+                        "$l=$p"
+                    }.joinToString(", ")
+
+                    Log.i("CLIP", "Prediction: $topLabel ($topProbStr) probs=$probsStr")
+
+                    runOnUiThread {
+                        val confidencePercent = (maxProb * 100).toInt()
+                        Toast.makeText(this, "Prediction: $topLabel ($confidencePercent%)", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Log.e("CLIP", "Error running CLIP prediction: ${e.message}", e)
+                    runOnUiThread {
+                        Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else {
+                runOnUiThread {
+                    Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -1382,12 +1431,41 @@ class MainActivity : FlutterActivity() {
         imageProxy.close()
     }
 
+    private fun loadModelFile(assetFileName: String): MappedByteBuffer {
+        val fileDescriptor = assets.openFd(assetFileName)
+        val inputStream = FileInputStream(fileDescriptor.fileDescriptor)
+        val fileChannel = inputStream.channel
+        val startOffset = fileDescriptor.startOffset
+        val declaredLength = fileDescriptor.declaredLength
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
+    }
+
+    private fun initClipModel() {
+        try {
+            val modelBuffer = loadModelFile("clip_model.tflite")
+            clipInterpreter = Interpreter(modelBuffer)
+            clipLabels = assets.open("clip_labels.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            }
+
+            val inputShape = clipInterpreter?.getInputTensor(0)?.shape()
+            val outputShape = clipInterpreter?.getOutputTensor(0)?.shape()
+
+            Log.i("CLIP", "Input shape: ${inputShape?.contentToString()}")
+            Log.i("CLIP", "Output shape: ${outputShape?.contentToString()}")
+            Log.i("CLIP", "Labels: $clipLabels")
+        } catch (e: Exception) {
+            Log.e("CLIP", "Error loading CLIP model or labels: ${e.message}", e)
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         cameraExecutor.shutdown()
         detector?.close()
         signClassifier?.close()
         faceExpressionHelper?.close()
+        clipInterpreter?.close()
     }
 
     class HandOverlayView(context: Context) : View(context) {
