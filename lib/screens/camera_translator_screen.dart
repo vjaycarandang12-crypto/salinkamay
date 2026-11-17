@@ -9,6 +9,8 @@ import 'package:salinkamay/widgets/hand_overlay.dart';
 const int HOLD_FRAME_THRESHOLD = 12; // frames a sign must be held to be added
 const double MIN_CONFIDENCE = 0.80; // ignore predictions below this
 const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
+const int MOTION_REPLACE_WINDOW_MS = 2000;
+const int MOTION_DISPLAY_MS = 1000;
 
 class CameraTranslatorScreen extends StatefulWidget {
   const CameraTranslatorScreen({super.key});
@@ -48,11 +50,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   String? _detectedLetter;
   double? _detectedConfidence;
   StreamSubscription? _predictionSubscription;
+  DateTime? _motionHoldUntil;
 
   // Hold-to-confirm state
   String? _trackingLetter;
   int _consecutiveFrames = 0;
   bool _hasConfirmedCurrent = false;
+  final List<DateTime> _autoChipTimes = [];
 
   // Text-to-speech
   late final FlutterTts _tts;
@@ -188,6 +192,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _predictionSubscription =
         _predictionChannel.receiveBroadcastStream().listen((event) {
           if (event is Map) {
+            final motion = event['motion'] as String?;
+            if (motion != null && motion.isNotEmpty) {
+              _handleMotionLetter(motion);
+              return;
+            }
+
             final rawLetter = event['letter'] as String?;
             final rawConfidence = (event['confidence'] as num?)?.toDouble();
             final rawDetected = event['detected'] as bool? ?? (rawLetter != null && rawLetter != '-');
@@ -272,16 +282,22 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         confidence >= MIN_CONFIDENCE;
 
     if (!mounted) return;
+    final holding = _motionHoldUntil != null && DateTime.now().isBefore(_motionHoldUntil!);
+
     setState(() {
       if (!valid) {
-        _detectedLetter = null;
-        _detectedConfidence = null;
+        if (!holding) {
+          _detectedLetter = null;
+          _detectedConfidence = null;
+        }
         _resetHoldLock();
         return;
       }
 
-      _detectedLetter = letter;
-      _detectedConfidence = confidence;
+      if (!holding) {
+        _detectedLetter = letter;
+        _detectedConfidence = confidence;
+      }
 
       if (letter != _trackingLetter) {
         _trackingLetter = letter;
@@ -293,8 +309,59 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
       if (_consecutiveFrames >= HOLD_FRAME_THRESHOLD && !_hasConfirmedCurrent) {
         _recognizedWords.add(letter + _faceExpression);
+        _autoChipTimes.add(DateTime.now());
+        if (_autoChipTimes.length > 5) {
+          _autoChipTimes.removeAt(0);
+        }
         _hasConfirmedCurrent = true;
       }
+    });
+  }
+
+  void _handleMotionLetter(String m) {
+    List<String> startLetters;
+    final lowerM = m.toLowerCase();
+    if (lowerM == 'j') {
+      startLetters = ['I'];
+    } else if (lowerM == 'z') {
+      startLetters = ['V'];
+    } else if (lowerM == 'ñ') {
+      startLetters = ['N', 'U'];
+    } else {
+      startLetters = [];
+    }
+
+    final now = DateTime.now();
+    final recentChipsCount = _autoChipTimes
+        .where((t) => now.difference(t).inMilliseconds <= MOTION_REPLACE_WINDOW_MS)
+        .length;
+
+    setState(() {
+      int removed = 0;
+      while (_recognizedWords.isNotEmpty && removed < recentChipsCount) {
+        final lastToken = _recognizedWords.last;
+        String baseText = lastToken;
+        for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
+          if (baseText.endsWith(exp)) {
+            baseText = baseText.substring(0, baseText.length - exp.length);
+            break;
+          }
+        }
+        if (startLetters.contains(baseText.trim())) {
+          _recognizedWords.removeLast();
+          removed++;
+        } else {
+          break;
+        }
+      }
+
+      _autoChipTimes.clear();
+      final letterToAdd = (lowerM == 'ñ') ? 'Ñ' : m.toUpperCase();
+      _recognizedWords.add(letterToAdd + _faceExpression);
+      _detectedLetter = letterToAdd;
+      _detectedConfidence = null;
+      _motionHoldUntil = DateTime.now().add(const Duration(milliseconds: MOTION_DISPLAY_MS));
+      _resetHoldLock();
     });
   }
 

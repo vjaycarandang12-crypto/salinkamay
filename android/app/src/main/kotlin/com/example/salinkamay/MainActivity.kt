@@ -19,6 +19,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -66,11 +67,15 @@ private const val MOVEMENT_THRESHOLD = 0.02f
 private const val WRIST_MOVEMENT_THRESHOLD = 0.01f
 private const val IDLE_FRAME_LIMIT = 10
 private const val MIN_SEGMENT_FRAMES = 5
+private const val MIN_CLIP_FRAMES = 9
+private const val MIN_CLIP_TRAVEL = 0.4f
+private const val MOTION_COOLDOWN_MS = 1000L
 
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
     private val segmentStaticLetters = mutableListOf<String>()
+    private var motionCooldownUntil = 0L
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
 
@@ -330,15 +335,25 @@ class MainActivity : FlutterActivity() {
                 }
 
                 if (handDetected) {
+                    val now = SystemClock.elapsedRealtime()
+                    val isCooldown = now < motionCooldownUntil
+                    if (isCooldown) {
+                        Log.i("CLIP", "cooldown skip")
+                    }
                     try {
                         signClassifier?.classify(frameData.copyOfRange(0, 84))?.let { (letter, confidence) ->
+                            if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
                             runOnUiThread {
                                 val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
-                                if (confidence >= CONFIDENCE_THRESHOLD) {
-                                    Log.d("MainActivity", "Predicted: $letter ($confidence)")
-                                    predictionSink?.success(mapOf("letter" to letter, "confidence" to confidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
-                                } else {
+                                if (isCooldown) {
                                     predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
+                                } else {
+                                    if (confidence >= CONFIDENCE_THRESHOLD) {
+                                        Log.d("MainActivity", "Predicted: $letter ($confidence)")
+                                        predictionSink?.success(mapOf("letter" to letter, "confidence" to confidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
+                                    } else {
+                                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
+                                    }
                                 }
                             }
                         }
@@ -511,10 +526,45 @@ class MainActivity : FlutterActivity() {
                     }.joinToString(", ")
 
                     Log.i("CLIP", "Prediction: $topLabel ($topProbStr) probs=$probsStr")
+                    val frameCount = trimmedSegment.size
+                    val startLetters = segmentStaticLetters.take(10).toList()
+                    val expected = when (topLabel) { "J" -> listOf("I"); "Z" -> listOf("V"); "ñ" -> listOf("N"); else -> emptyList() }
+
+                    var wristTravel = 0f
+                    for (k in 0 until trimmedSegment.size - 1) {
+                        val prev = trimmedSegment[k]
+                        val curr = trimmedSegment[k + 1]
+                        var maxD = 0f
+                        if ((prev[84] != 0f || prev[85] != 0f) && (curr[84] != 0f || curr[85] != 0f)) {
+                            val dist = Math.hypot((curr[84] - prev[84]).toDouble(), (curr[85] - prev[85]).toDouble()).toFloat()
+                            if (dist > maxD) maxD = dist
+                        }
+                        if ((prev[86] != 0f || prev[87] != 0f) && (curr[86] != 0f || curr[87] != 0f)) {
+                            val dist = Math.hypot((curr[86] - prev[86]).toDouble(), (curr[87] - prev[87]).toDouble()).toFloat()
+                            if (dist > maxD) maxD = dist
+                        }
+                        wristTravel += maxD
+                    }
+                    val travelStr = String.format(Locale.US, "%.4f", wristTravel)
+                    val accepted = maxProb >= 0.95f && startLetters.any { it in expected } && frameCount >= MIN_CLIP_FRAMES && wristTravel >= MIN_CLIP_TRAVEL
+
+                    if (accepted) {
+                        motionCooldownUntil = SystemClock.elapsedRealtime() + MOTION_COOLDOWN_MS
+                    }
+
+                    Log.i("CLIP", "Start letters=$startLetters accepted=$accepted frames=$frameCount travel=$travelStr")
+                    if (frameCount < MIN_CLIP_FRAMES) {
+                        Log.i("CLIP", "too short")
+                    }
+                    if (wristTravel < MIN_CLIP_TRAVEL) {
+                        Log.i("CLIP", "too still")
+                    }
 
                     runOnUiThread {
-                        val confidencePercent = (maxProb * 100).toInt()
-                        Toast.makeText(this, "Prediction: $topLabel ($confidencePercent%)", Toast.LENGTH_SHORT).show()
+                        if (accepted) {
+                            predictionSink?.success(mapOf("motion" to topLabel))
+                        }
+                        Toast.makeText(this, if (accepted) "Motion: $topLabel" else "CLIP ignored", Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     Log.e("CLIP", "Error running CLIP prediction: ${e.message}", e)
