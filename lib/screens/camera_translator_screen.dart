@@ -213,14 +213,24 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               for (final hand in landmarksList) {
                 if (hand is List) {
                   final pts = <Offset>[];
-                  for (final pt in hand) {
-                    if (pt is Map) {
-                      final x = (pt['x'] as num?)?.toDouble() ?? 0.0;
-                      final y = (pt['y'] as num?)?.toDouble() ?? 0.0;
+                  if (hand.isNotEmpty && hand.first is num) {
+                    for (int i = 0; i < hand.length - 1; i += 2) {
+                      final x = (hand[i] as num).toDouble();
+                      final y = (hand[i + 1] as num).toDouble();
                       pts.add(Offset(x, y));
                     }
+                  } else {
+                    for (final pt in hand) {
+                      if (pt is Map) {
+                        final x = (pt['x'] as num?)?.toDouble() ?? 0.0;
+                        final y = (pt['y'] as num?)?.toDouble() ?? 0.0;
+                        pts.add(Offset(x, y));
+                      }
+                    }
                   }
-                  hands.add(pts);
+                  if (pts.length == 21) {
+                    hands.add(pts);
+                  }
                 }
               }
             }
@@ -230,11 +240,19 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             if (_showFace && showSkeleton) {
               if (event['face'] is List) {
                 final faceList = event['face'] as List;
-                for (final pt in faceList) {
-                  if (pt is Map) {
-                    final x = (pt['x'] as num?)?.toDouble() ?? 0.0;
-                    final y = (pt['y'] as num?)?.toDouble() ?? 0.0;
+                if (faceList.isNotEmpty && faceList.first is num) {
+                  for (int i = 0; i < faceList.length - 1; i += 2) {
+                    final x = (faceList[i] as num).toDouble();
+                    final y = (faceList[i + 1] as num).toDouble();
                     facePoints.add(Offset(x, y));
+                  }
+                } else {
+                  for (final pt in faceList) {
+                    if (pt is Map) {
+                      final x = (pt['x'] as num?)?.toDouble() ?? 0.0;
+                      final y = (pt['y'] as num?)?.toDouble() ?? 0.0;
+                      facePoints.add(Offset(x, y));
+                    }
                   }
                 }
               }

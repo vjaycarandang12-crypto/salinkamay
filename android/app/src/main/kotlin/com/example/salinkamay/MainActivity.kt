@@ -346,9 +346,12 @@ class MainActivity : FlutterActivity() {
             if (currentMode == "translate") {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
 
-                val handPointsList = mutableListOf<List<Map<String, Float>>>()
+                val handPointsList = mutableListOf<List<Float>>()
                 for (i in landmarks.indices) {
-                    val handPoints = landmarks[i].map { landmark ->
+                    val hand = landmarks[i]
+                    if (hand.size != 21) continue
+                    val pts = ArrayList<Float>(42)
+                    for (landmark in hand) {
                         var rx = landmark.x()
                         var ry = landmark.y()
                         when (lastRotationDegrees) {
@@ -357,26 +360,21 @@ class MainActivity : FlutterActivity() {
                             180 -> { rx = 1.0f - landmark.x(); ry = 1.0f - landmark.y() }
                         }
                         val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
-                        mapOf("x" to finalX, "y" to ry)
+                        pts.add(finalX)
+                        pts.add(ry)
                     }
-                    handPointsList.add(handPoints)
+                    handPointsList.add(pts)
                 }
 
-                val facePoints = mutableListOf<Map<String, Float>>()
+                val facePoints = mutableListOf<Float>()
                 val faceLandmarks = faceExpressionHelper?.currentLandmarks ?: emptyList()
                 if (faceLandmarks.isNotEmpty()) {
                     for (i in faceLandmarks.indices step 2) {
                         val rawX = faceLandmarks[i].toFloat()
                         val rawY = faceLandmarks[i + 1].toFloat()
-                        var rx = rawX
-                        var ry = rawY
-                        when (lastRotationDegrees) {
-                            90 -> { rx = 1.0f - rawY; ry = rawX }
-                            270 -> { rx = rawY; ry = 1.0f - rawX }
-                            180 -> { rx = 1.0f - rawX; ry = 1.0f - rawY }
-                        }
-                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
-                        facePoints.add(mapOf("x" to finalX, "y" to ry))
+                        val finalX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rawX) else rawX
+                        facePoints.add(finalX)
+                        facePoints.add(rawY)
                     }
                 }
 
@@ -386,30 +384,34 @@ class MainActivity : FlutterActivity() {
                     if (isCooldown) {
                         Log.i("CLIP", "cooldown skip")
                     }
+                    var predictedLetter: String? = null
+                    var predictedConfidence: Float? = null
+
                     try {
                         signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
                             if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
-                            runOnUiThread {
-                                val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
-                                if (isCooldown) {
-                                    predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
-                                } else {
-                                    if (confidence >= CONFIDENCE_THRESHOLD) {
-                                        Log.d("MainActivity", "Predicted: $letter ($confidence)")
-                                        predictionSink?.success(mapOf("letter" to letter, "confidence" to confidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
-                                    } else {
-                                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
-                                    }
-                                }
+                            if (confidence >= CONFIDENCE_THRESHOLD) {
+                                predictedLetter = letter
+                                predictedConfidence = confidence
+                                Log.d("MainActivity", "Predicted: $letter ($confidence)")
                             }
                         }
                     } catch (e: Exception) {
                         Log.e("MainActivity", "Error during classification", e)
                     }
+
+                    runOnUiThread {
+                        val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
+                        if (isCooldown || predictedLetter == null || predictedConfidence == null) {
+                            predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
+                        } else {
+                            predictionSink?.success(mapOf("letter" to predictedLetter, "confidence" to predictedConfidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
+                        }
+                    }
                 } else {
                     runOnUiThread {
                         val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
-                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to false, "landmarks" to emptyList<List<Map<String, Float>>>(), "expression" to currentExpression, "face" to facePoints))
+                        predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to false, "landmarks" to emptyList<List<Float>>(), "expression" to currentExpression, "face" to facePoints))
                     }
                 }
             }
@@ -1768,7 +1770,12 @@ class MainActivity : FlutterActivity() {
         detector?.detectLiveStream(bitmap, timestampMs)
         faceFrameCount++
         if (faceFrameCount % 3L == 0L) {
-            faceExpressionHelper?.detect(bitmap, timestampMs)
+            val faceBitmap = if (newRotation != 0) {
+                android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(newRotation.toFloat()) }, true)
+            } else {
+                bitmap
+            }
+            faceExpressionHelper?.detect(faceBitmap, timestampMs)
         }
         imageProxy.close()
     }
@@ -2074,16 +2081,9 @@ class MainActivity : FlutterActivity() {
                 for (i in faceLandmarks.indices step 2) {
                     val rawX = faceLandmarks[i].toFloat()
                     val rawY = faceLandmarks[i + 1].toFloat()
-                    var rx = rawX
-                    var ry = rawY
-                    when (rotationDegrees) {
-                        90 -> { rx = 1.0f - rawY; ry = rawX }
-                        270 -> { rx = rawY; ry = 1.0f - rawX }
-                        180 -> { rx = 1.0f - rawX; ry = 1.0f - rawY }
-                    }
-                    val finalX = if (isFrontCamera) (1.0f - rx) else rx
+                    val finalX = if (isFrontCamera) (1.0f - rawX) else rawX
                     val px = finalX * sW + oX
-                    val py = ry * sH + oY
+                    val py = rawY * sH + oY
 
                     canvas.drawCircle(px, py, 1.0f, faceDotPaint)
 

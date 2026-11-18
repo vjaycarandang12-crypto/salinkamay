@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
@@ -21,25 +22,39 @@ class HandLandmarkDetector(
     }
 
     private fun setupHandLandmarker() {
-        val baseOptions = BaseOptions.builder()
+        val baseOptionsBuilder = BaseOptions.builder()
             .setModelAssetPath("hand_landmarker.task")
-            .build()
 
-        val options = HandLandmarker.HandLandmarkerOptions.builder()
-            .setBaseOptions(baseOptions)
+        try {
+            baseOptionsBuilder.setDelegate(Delegate.GPU)
+        } catch (e: Exception) {
+            Log.w("HandDetector", "GPU delegate unavailable, using CPU", e)
+            baseOptionsBuilder.setDelegate(Delegate.CPU)
+        }
+
+        val optionsBuilder = HandLandmarker.HandLandmarkerOptions.builder()
+            .setBaseOptions(baseOptionsBuilder.build())
             .setMinHandDetectionConfidence(0.5f)
+            .setMinHandPresenceConfidence(0.5f)
+            .setMinTrackingConfidence(0.5f)
             .setNumHands(2)
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setResultListener { result, _ ->
                 logResults(result)
                 onResults(result)
             }
-            .build()
 
         try {
-            handLandmarker = HandLandmarker.createFromOptions(context, options)
+            handLandmarker = HandLandmarker.createFromOptions(context, optionsBuilder.build())
         } catch (e: Exception) {
-            Log.e("HandDetector", "Hand Landmarker failed to initialize: ${e.message}")
+            Log.w("HandDetector", "Hand Landmarker GPU failed, retrying with CPU", e)
+            try {
+                baseOptionsBuilder.setDelegate(Delegate.CPU)
+                optionsBuilder.setBaseOptions(baseOptionsBuilder.build())
+                handLandmarker = HandLandmarker.createFromOptions(context, optionsBuilder.build())
+            } catch (e2: Exception) {
+                Log.e("HandDetector", "Hand Landmarker failed to initialize: ${e2.message}")
+            }
         }
     }
 
