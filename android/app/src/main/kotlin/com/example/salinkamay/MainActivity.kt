@@ -118,6 +118,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var flashButton: ImageButton
     private lateinit var timerButton: TextView
     private lateinit var clipButton: TextView
+    private lateinit var twoHandsButton: TextView
     private lateinit var faceButton: TextView
     private lateinit var importButton: TextView
     private lateinit var skeletonButton: ImageButton
@@ -145,6 +146,7 @@ class MainActivity : FlutterActivity() {
     private val faceFrames = mutableListOf<List<Float>>()
     private var isRecording = false
     private var isClipMode = false
+    private var isTwoHandsMode = false
     private var isFaceMode = false
     private var isFlashOn = false
     private var isSkeletonVisible = true
@@ -535,6 +537,13 @@ class MainActivity : FlutterActivity() {
             runOnUiThread {
                 val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
                 if (label.isEmpty()) return@runOnUiThread
+                if (isTwoHandsMode) {
+                    val twoHandFramesCount = trimmedSegment.count { (it[84] != 0f || it[85] != 0f) && (it[86] != 0f || it[87] != 0f) }
+                    if (twoHandFramesCount.toFloat() / trimmedSegment.size.toFloat() < 0.80f) {
+                        Toast.makeText(this, "Skipped: 1 hand", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
+                }
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
                 val fileName = "${label}_clip_$timestamp.csv"
                 try {
@@ -834,6 +843,7 @@ class MainActivity : FlutterActivity() {
                     if (::importButton.isInitialized) importButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
+                    if (::twoHandsButton.isInitialized) twoHandsButton.visibility = View.VISIBLE
                     if (::skeletonButton.isInitialized) skeletonButton.visibility = View.GONE
                     if (::powerButton.isInitialized) powerButton.visibility = View.GONE
                 } else {
@@ -850,6 +860,7 @@ class MainActivity : FlutterActivity() {
                     if (::importButton.isInitialized) importButton.visibility = View.GONE
                     if (::timerButton.isInitialized) timerButton.visibility = View.GONE
                     if (::clipButton.isInitialized) clipButton.visibility = View.GONE
+                    if (::twoHandsButton.isInitialized) twoHandsButton.visibility = View.GONE
                     if (::skeletonButton.isInitialized) skeletonButton.visibility = View.VISIBLE
                     if (::powerButton.isInitialized) powerButton.visibility = View.VISIBLE
                     
@@ -1118,6 +1129,21 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
 
+        twoHandsButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
+            gravity = Gravity.CENTER
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            }
+            text = "2H"
+            setOnClickListener { toggleTwoHandsMode() }
+            visibility = View.GONE
+        }
+
         skeletonButton = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -1150,6 +1176,7 @@ class MainActivity : FlutterActivity() {
         cameraButtonsContainer.addView(importButton)
         cameraButtonsContainer.addView(timerButton)
         cameraButtonsContainer.addView(clipButton)
+        cameraButtonsContainer.addView(twoHandsButton)
         cameraButtonsContainer.addView(skeletonButton)
         cameraButtonsContainer.addView(powerButton)
         cameraContainer.addView(cameraButtonsContainer)
@@ -1167,6 +1194,20 @@ class MainActivity : FlutterActivity() {
         }
         val status = if (isClipMode) "ON" else "OFF"
         Toast.makeText(this, "Clip Mode: $status", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleTwoHandsMode() {
+        isTwoHandsMode = !isTwoHandsMode
+        runOnUiThread {
+            if (::twoHandsButton.isInitialized) {
+                twoHandsButton.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
+                }
+            }
+        }
+        val status = if (isTwoHandsMode) "ON" else "OFF"
+        Toast.makeText(this, "2H Mode: $status", Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleFaceMode() {
