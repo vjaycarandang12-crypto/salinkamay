@@ -483,25 +483,52 @@ class _LabelDetailScreenState extends State<LabelDetailScreen> {
       final Directory? dir = await getExternalStorageDirectory();
       if (dir != null) {
         final List<CsvFileModel> updatedFiles = [];
+        final String oldPrefix = '${_currentLabel}_';
+        final String newPrefix = '${newLabel}_';
+        final bool isCaseOnlyChange = _currentLabel.toLowerCase() == newLabel.toLowerCase();
+
         for (final fileModel in _files) {
           final oldFilename = fileModel.filename;
-          if (oldFilename.startsWith(_currentLabel)) {
-            final suffix = oldFilename.substring(_currentLabel.length);
-            final newFilename = '$newLabel$suffix';
+          if (oldFilename.startsWith(oldPrefix)) {
+            final suffix = oldFilename.substring(oldPrefix.length);
+            final newFilename = '$newPrefix$suffix';
             final newPath = p.join(dir.path, newFilename);
+            final targetFile = File(newPath);
+
             try {
-              if (await fileModel.file.exists()) {
-                final renamedFile = await fileModel.file.rename(newPath);
-                updatedFiles.add(CsvFileModel(
-                  file: renamedFile,
-                  filename: newFilename,
-                  label: newLabel,
-                  isClip: fileModel.isClip,
-                  modifiedTime: fileModel.modifiedTime,
-                  lineCount: fileModel.lineCount,
-                ));
+              if (isCaseOnlyChange) {
+                if (await fileModel.file.exists()) {
+                  final tempPath = '$newPath.tmp';
+                  final tempFile = await fileModel.file.rename(tempPath);
+                  final renamedFile = await tempFile.rename(newPath);
+                  updatedFiles.add(CsvFileModel(
+                    file: renamedFile,
+                    filename: newFilename,
+                    label: newLabel,
+                    isClip: fileModel.isClip,
+                    modifiedTime: fileModel.modifiedTime,
+                    lineCount: fileModel.lineCount,
+                  ));
+                } else {
+                  updatedFiles.add(fileModel);
+                }
               } else {
-                updatedFiles.add(fileModel);
+                if (await targetFile.exists()) {
+                  // If the new name already exists, skip that file and don't overwrite.
+                  updatedFiles.add(fileModel);
+                } else if (await fileModel.file.exists()) {
+                  final renamedFile = await fileModel.file.rename(newPath);
+                  updatedFiles.add(CsvFileModel(
+                    file: renamedFile,
+                    filename: newFilename,
+                    label: newLabel,
+                    isClip: fileModel.isClip,
+                    modifiedTime: fileModel.modifiedTime,
+                    lineCount: fileModel.lineCount,
+                  ));
+                } else {
+                  updatedFiles.add(fileModel);
+                }
               }
             } catch (e) {
               debugPrint('Error renaming file: $e');

@@ -12,6 +12,15 @@ const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
 const int MOTION_REPLACE_WINDOW_MS = 2000;
 const int MOTION_DISPLAY_MS = 1000;
 
+const Map<String, String> displayNames = {'TAPOSNA': 'TAPOS NA'};
+String displayLabel(String l) => displayNames[l] ?? l;
+
+bool _isWordSign(String text) {
+  final clean = text.trim();
+  final upper = clean.toUpperCase();
+  return clean.length > 1 && upper != 'J' && upper != 'Z' && upper != 'Ñ';
+}
+
 class CameraTranslatorScreen extends StatefulWidget {
   const CameraTranslatorScreen({super.key});
 
@@ -137,6 +146,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           break;
         }
       }
+      text = displayLabel(text);
       if (text.trim().isEmpty) {
         flush();
       } else if (text.length == 1) {
@@ -327,7 +337,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       }
 
       if (_consecutiveFrames >= HOLD_FRAME_THRESHOLD && !_hasConfirmedCurrent) {
-        _recognizedWords.add(letter + _faceExpression);
+        if (_isWordSign(letter)) {
+          if (_recognizedWords.isNotEmpty && _recognizedWords.last != ' ') {
+            _recognizedWords.add(' ');
+          }
+          _recognizedWords.add(letter + _faceExpression);
+          _recognizedWords.add(' ');
+        } else {
+          _recognizedWords.add(letter + _faceExpression);
+        }
         _autoChipTimes.add(DateTime.now());
         if (_autoChipTimes.length > 5) {
           _autoChipTimes.removeAt(0);
@@ -376,7 +394,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
       _autoChipTimes.clear();
       final letterToAdd = (lowerM == 'ñ') ? 'Ñ' : m.toUpperCase();
-      _recognizedWords.add(letterToAdd + _faceExpression);
+      if (_isWordSign(letterToAdd)) {
+        if (_recognizedWords.isNotEmpty && _recognizedWords.last != ' ') {
+          _recognizedWords.add(' ');
+        }
+        _recognizedWords.add(letterToAdd + _faceExpression);
+        _recognizedWords.add(' ');
+      } else {
+        _recognizedWords.add(letterToAdd + _faceExpression);
+      }
       _detectedLetter = letterToAdd;
       _detectedConfidence = confidence;
       _motionHoldUntil = DateTime.now().add(const Duration(milliseconds: MOTION_DISPLAY_MS));
@@ -1075,7 +1101,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               ),
               const SizedBox(height: 4),
               Text(
-                _detectedLetter ?? '-',
+                _detectedLetter != null ? displayLabel(_detectedLetter!) : '-',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -1243,7 +1269,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   }
 
                   final isLastQuestion = (index == lastNonSpaceIndex) && expression == "Questioning";
-                  final textToShow = isLastQuestion ? '$displayText?' : displayText;
+                  final formattedText = displayLabel(displayText);
+                  final textToShow = isLastQuestion ? '$formattedText?' : formattedText;
 
                   return Chip(
                     label: Row(

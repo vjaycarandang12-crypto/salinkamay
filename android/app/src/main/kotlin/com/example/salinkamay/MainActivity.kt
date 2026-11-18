@@ -263,7 +263,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
             if (isVideoImportActive) {
-                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+                val label = getSanitizedLabel()
                 val canSave = label.isNotEmpty() && (isRecording || isClipMode)
 
                 if (handDetected && canSave) {
@@ -535,7 +535,7 @@ class MainActivity : FlutterActivity() {
 
         if (currentMode == "record" && isClipMode) {
             runOnUiThread {
-                val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+                val label = getSanitizedLabel()
                 if (label.isEmpty()) return@runOnUiThread
                 if (isTwoHandsMode) {
                     val twoHandFramesCount = trimmedSegment.count { (it[84] != 0f || it[85] != 0f) && (it[86] != 0f || it[87] != 0f) }
@@ -1335,7 +1335,7 @@ class MainActivity : FlutterActivity() {
 
     private fun onImportedVideoCompleted() {
         stopVideoFrameProcessing()
-        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        val label = getSanitizedLabel()
         val isLabelValid = label.isNotEmpty()
 
         if (isLabelValid) {
@@ -1682,8 +1682,15 @@ class MainActivity : FlutterActivity() {
         updateRecordButtonUI()
     }
 
+    private fun getSanitizedLabel(): String {
+        if (!::labelInput.isInitialized) return ""
+        val raw = labelInput.text.toString().trim()
+        if (raw.isEmpty()) return ""
+        return raw.uppercase(Locale.getDefault()).replace(" ", "").replace("_", "")
+    }
+
     private fun saveStatic30FrameBatch(frames: List<List<Float>>) {
-        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        val label = getSanitizedLabel()
         if (label.isEmpty()) return
         var date = Date()
         val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
@@ -1712,7 +1719,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun saveRecordedData() {
-        val label = if (::labelInput.isInitialized) labelInput.text.toString().trim() else ""
+        val label = getSanitizedLabel()
         if (label.isEmpty()) {
             recordedFrames.clear()
             faceFrames.clear()
