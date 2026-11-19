@@ -7,7 +7,7 @@ converter = tf.lite.TFLiteConverter.from_keras_model(model)
 tflite = converter.convert()
 open("clip_model.tflite", "wb").write(tflite)
 
-labels = ["J", "Z", "ñ"]
+labels = ["INGATKA", "J", "SALAMAT", "TAPOSNA", "Z", "ñ"]
 with open("clip_labels.txt", "w", encoding="utf-8") as f:
     f.write("\n".join(labels))
 

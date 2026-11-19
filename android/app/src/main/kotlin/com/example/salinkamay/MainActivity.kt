@@ -428,12 +428,14 @@ class MainActivity : FlutterActivity() {
         handednesses: List<List<Category>>
     ): FloatArray {
         val frameData = FloatArray(88) { 0f }
+        val isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive)
         for (i in landmarks.indices) {
             val hand = landmarks[i]
             if (hand.isEmpty()) continue
             val handednessList = handednesses.getOrNull(i)
             val handedness = handednessList?.getOrNull(0)
-            val isLeft = handedness?.categoryName() == "Left"
+            val rawIsLeft = handedness?.categoryName() == "Left"
+            val isLeft = if (isFrontCamera) rawIsLeft else !rawIsLeft
             val offset = if (isLeft) 0 else 42
             val wristOffset = if (isLeft) 84 else 86
 
@@ -447,7 +449,7 @@ class MainActivity : FlutterActivity() {
                 270 -> { rx = wristY; ry = 1.0f - wristX }
                 180 -> { rx = 1.0f - wristX; ry = 1.0f - wristY }
             }
-            val finalWristX = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive) (1.0f - rx) else rx
+            val finalWristX = if (isFrontCamera) (1.0f - rx) else rx
             val finalWristY = ry
 
             frameData[wristOffset] = finalWristX
@@ -464,8 +466,18 @@ class MainActivity : FlutterActivity() {
             val numLandmarks = minOf(21, hand.size)
             for (j in 0 until numLandmarks) {
                 val landmark = hand[j]
-                frameData[offset + (j * 2)] = (landmark.x() - wristX) / scale
-                frameData[offset + (j * 2) + 1] = (landmark.y() - wristY) / scale
+                val normX = if (isFrontCamera) {
+                    (landmark.x() - wristX) / scale
+                } else {
+                    -(landmark.x() - wristX) / scale
+                }
+                val normY = if (isFrontCamera) {
+                    (landmark.y() - wristY) / scale
+                } else {
+                    -(landmark.y() - wristY) / scale
+                }
+                frameData[offset + (j * 2)] = normX
+                frameData[offset + (j * 2) + 1] = normY
             }
         }
         return frameData
@@ -569,7 +581,7 @@ class MainActivity : FlutterActivity() {
             if (interpreter != null) {
                 try {
                     val input = arrayOf(resampled.toTypedArray())
-                    val output = Array(1) { FloatArray(3) }
+                    val output = Array(1) { FloatArray(clipLabels.size.coerceAtLeast(1)) }
                     interpreter.run(input, output)
 
                     val probs = output[0]
@@ -611,25 +623,33 @@ class MainActivity : FlutterActivity() {
                         wristTravel += maxD
                     }
                     val travelStr = String.format(Locale.US, "%.4f", wristTravel)
-                    val accepted = maxProb >= 0.95f && startLetters.any { it in expected } && frameCount >= MIN_CLIP_FRAMES && wristTravel >= MIN_CLIP_TRAVEL
+                    val hasExpectedStart = if (expected.isEmpty()) true else startLetters.any { it in expected }
+                    val minConfidence = if (expected.isEmpty()) 0.75f else 0.80f
+                    val accepted = maxProb >= minConfidence && hasExpectedStart && frameCount >= MIN_CLIP_FRAMES && wristTravel >= MIN_CLIP_TRAVEL
 
                     if (accepted) {
                         motionCooldownUntil = SystemClock.elapsedRealtime() + MOTION_COOLDOWN_MS
                     }
 
-                    Log.i("CLIP", "Start letters=$startLetters accepted=$accepted frames=$frameCount travel=$travelStr")
-                    if (frameCount < MIN_CLIP_FRAMES) {
-                        Log.i("CLIP", "too short")
+                    Log.i("CLIP", "Top=$topLabel prob=$topProbStr startLetters=$startLetters accepted=$accepted frames=$frameCount travel=$travelStr")
+                    val rejectReason = when {
+                        maxProb < minConfidence -> "Low conf (${(maxProb * 100).toInt()}%)"
+                        !hasExpectedStart -> "Start mismatch"
+                        frameCount < MIN_CLIP_FRAMES -> "Too short ($frameCount f)"
+                        wristTravel < MIN_CLIP_TRAVEL -> "Too still ($travelStr)"
+                        else -> "Filtered"
                     }
-                    if (wristTravel < MIN_CLIP_TRAVEL) {
-                        Log.i("CLIP", "too still")
+                    if (!accepted) {
+                        Log.i("CLIP", "Rejected reason: $rejectReason")
                     }
 
                     runOnUiThread {
                         if (accepted) {
                             predictionSink?.success(mapOf("motion" to topLabel, "confidence" to maxProb))
+                            Toast.makeText(this, "Motion: $topLabel (${(maxProb * 100).toInt()}%)", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this, "CLIP ignored: $topLabel -> $rejectReason", Toast.LENGTH_SHORT).show()
                         }
-                        Toast.makeText(this, if (accepted) "Motion: $topLabel" else "CLIP ignored", Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     Log.e("CLIP", "Error running CLIP prediction: ${e.message}", e)

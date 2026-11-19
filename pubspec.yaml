@@ -76,6 +76,8 @@ flutter:
       - assets/images/
       - assets/videos/
       - assets/models/
+      - assets/labels.txt
+      - assets/clip_labels.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

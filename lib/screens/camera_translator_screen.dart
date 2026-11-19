@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Tuning values
 const int HOLD_FRAME_THRESHOLD = 12; // frames a sign must be held to be added
@@ -12,7 +13,10 @@ const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
 const int MOTION_REPLACE_WINDOW_MS = 2000;
 const int MOTION_DISPLAY_MS = 1000;
 
-const Map<String, String> displayNames = {'TAPOSNA': 'TAPOS NA'};
+const Map<String, String> displayNames = {
+  'TAPOSNA': 'TAPOS NA',
+  'INGATKA': 'INGAT KA',
+};
 String displayLabel(String l) => displayNames[l] ?? l;
 
 bool _isWordSign(String text) {
@@ -40,6 +44,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   int? _textureId;
 
   late final AnimationController _faceFadeController;
+
+  // Camera switch state
+  bool _isFrontCamera = true; // matches Kotlin's DEFAULT_FRONT_CAMERA
+  bool _isSwitching = false;
+  late final AnimationController _switchController;
 
   // Controls state
   bool _isHandDetected = false;
@@ -77,6 +86,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _faceFadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
+    );
+    _switchController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
     );
     _initTts();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -536,6 +549,31 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     }
   }
 
+  Future<void> _switchCamera() async {
+    if (_isSwitching || !_isCameraEnabled) return;
+    setState(() => _isSwitching = true);
+    // Trigger full 360° rotation animation
+    _switchController.forward(from: 0.0);
+    try {
+      await _nativeChannel.invokeMethod('flipCamera');
+      if (mounted) {
+        setState(() {
+          _isFrontCamera = !_isFrontCamera;
+          // Clear stale landmarks so old-camera skeletons don't flash
+          _landmarkHands = [];
+          _landmarkFace = [];
+          _isHandDetected = false;
+          _detectedLetter = null;
+          _detectedConfidence = null;
+        });
+      }
+    } catch (e) {
+      debugPrint("Failed to switch camera: $e");
+    } finally {
+      if (mounted) setState(() => _isSwitching = false);
+    }
+  }
+
   // ------------------------------------------------------ Chip actions
 
   void _addSpace() {
@@ -596,6 +634,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   @override
   void dispose() {
     _faceFadeController.dispose();
+    _switchController.dispose();
     _tts.stop();
     _scrollController.dispose();
     _predictionSubscription?.cancel();
@@ -928,6 +967,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           },
         ),
         const SizedBox(height: 12),
+        // Camera switch button (front/rear)
+        _buildSwitchCameraButton(),
+        const SizedBox(height: 12),
         _buildControlButton(
           icon: Icons.power_settings_new,
           isActive: _isCameraEnabled,
@@ -935,6 +977,35 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           onTap: _toggleCameraPower,
         ),
       ],
+    );
+  }
+
+  Widget _buildSwitchCameraButton() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: (_isSwitching || !_isCameraEnabled) ? null : _switchCamera,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _isSwitching
+              ? const Color(0x44000000)
+              : const Color(0x66000000),
+        ),
+        child: RotationTransition(
+          turns: Tween(begin: 0.0, end: 1.0).animate(
+            CurvedAnimation(parent: _switchController, curve: Curves.easeInOut),
+          ),
+          child: Icon(
+            Icons.cameraswitch_rounded,
+            color: _isCameraEnabled && !_isSwitching
+                ? Colors.white
+                : Colors.white38,
+            size: 20,
+          ),
+        ),
+      ),
     );
   }
 
@@ -1066,11 +1137,48 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           IconButton(
             icon: const Icon(Icons.info_outline_rounded,
                 color: Colors.white, size: 22),
-            onPressed: () {},
+            onPressed: () => _showSignsSheet(context),
           ),
         ],
       ),
     );
+  }
+
+  // ------------------------------------------------------ Signs sheet
+
+  Future<void> _showSignsSheet(BuildContext context) async {
+    // Record first-seen times for all known labels (runs on first open)
+    final prefs = await SharedPreferences.getInstance();
+    final allLabels = await _loadAllLabels();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final label in allLabels) {
+      final key = 'label_first_seen_$label';
+      if (!prefs.containsKey(key)) {
+        await prefs.setInt(key, now);
+      }
+    }
+    if (!context.mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SignsSheet(labels: allLabels, prefs: prefs),
+    );
+  }
+
+  static Future<List<String>> _loadAllLabels() async {
+    final results = <String>{};
+    for (final path in ['assets/labels.txt', 'assets/clip_labels.txt']) {
+      try {
+        final raw = await rootBundle.loadString(path);
+        for (final line in raw.split('\n')) {
+          final trimmed = line.trim();
+          if (trimmed.isNotEmpty) results.add(trimmed);
+        }
+      } catch (_) {}
+    }
+    final sorted = results.toList()..sort();
+    return sorted;
   }
 
   Widget _buildDetectedSignCard() {
@@ -1325,6 +1433,302 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
   }
 }
+
+// ======================================================== Signs sheet widget
+
+enum _SortMode { az, za, newest }
+
+class _SignsSheet extends StatefulWidget {
+  final List<String> labels;
+  final SharedPreferences prefs;
+
+  const _SignsSheet({required this.labels, required this.prefs});
+
+  @override
+  State<_SignsSheet> createState() => _SignsSheetState();
+}
+
+class _SignsSheetState extends State<_SignsSheet> {
+  final TextEditingController _search = TextEditingController();
+  _SortMode _sort = _SortMode.az;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() {
+      setState(() => _query = _search.text.trim().toLowerCase());
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<String> get _filtered {
+    final base = _query.isEmpty
+        ? List<String>.from(widget.labels)
+        : widget.labels
+            .where((l) =>
+                displayLabel(l).toLowerCase().contains(_query) ||
+                l.toLowerCase().contains(_query))
+            .toList();
+
+    switch (_sort) {
+      case _SortMode.az:
+        base.sort((a, b) =>
+            displayLabel(a).toUpperCase().compareTo(displayLabel(b).toUpperCase()));
+        break;
+      case _SortMode.za:
+        base.sort((a, b) =>
+            displayLabel(b).toUpperCase().compareTo(displayLabel(a).toUpperCase()));
+        break;
+      case _SortMode.newest:
+        base.sort((a, b) {
+          final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
+          final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
+          return tb.compareTo(ta); // most recent first
+        });
+        break;
+    }
+    return base;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _filtered;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      snap: true,
+      snapSizes: const [0.5, 0.75, 0.95],
+      builder: (_, scrollController) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            children: [
+              // ── drag handle ──
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // ── header ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'Total signs: ${items.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white54),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // ── search field ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _search,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'Search signs…',
+                    hintStyle: const TextStyle(color: Colors.white38),
+                    prefixIcon:
+                        const Icon(Icons.search, color: Colors.white38),
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            icon:
+                                const Icon(Icons.clear, color: Colors.white38),
+                            onPressed: () => _search.clear(),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: const Color(0xFF1E293B),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // ── sort chips ──
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    _SortChip(
+                      label: 'A–Z',
+                      selected: _sort == _SortMode.az,
+                      onTap: () => setState(() => _sort = _SortMode.az),
+                    ),
+                    const SizedBox(width: 8),
+                    _SortChip(
+                      label: 'Z–A',
+                      selected: _sort == _SortMode.za,
+                      onTap: () => setState(() => _sort = _SortMode.za),
+                    ),
+                    const SizedBox(width: 8),
+                    _SortChip(
+                      label: 'Newest',
+                      selected: _sort == _SortMode.newest,
+                      onTap: () => setState(() => _sort = _SortMode.newest),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              const Divider(color: Colors.white12, height: 1),
+
+              // ── list ──
+              Expanded(
+                child: items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No signs found',
+                          style: TextStyle(color: Colors.white38),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: scrollController,
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 6, horizontal: 12),
+                        itemCount: items.length,
+                        itemBuilder: (_, i) {
+                          final raw = items[i];
+                          final display = displayLabel(raw);
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 2),
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E3A8A),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  display.length == 1
+                                      ? display
+                                      : display.substring(0, 1),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              display,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 15,
+                              ),
+                            ),
+                            subtitle: raw != display
+                                ? Text(
+                                    raw,
+                                    style: const TextStyle(
+                                        color: Colors.white38, fontSize: 11),
+                                  )
+                                : null,
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SortChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SortChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFF2B6BFF)
+              : const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? const Color(0xFF2B6BFF) : Colors.white12,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : Colors.white54,
+            fontWeight:
+                selected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================== Face overlay
 
 class _FaceOverlayPainter extends CustomPainter {
   final bool showSkeleton;

@@ -2,9 +2,19 @@ import os, glob
 import numpy as np
 import pandas as pd
 from collections import Counter
+from scipy.interpolate import interp1d
 
 folder = r"C:\Salinkamay2Copy\dataset"
 X, y = [], []
+
+def resample_clip(arr, target_len=60):
+    n, f = arr.shape
+    if n == target_len:
+        return arr
+    x_old = np.linspace(0, 1, n)
+    x_new = np.linspace(0, 1, target_len)
+    f_interp = interp1d(x_old, arr, axis=0, kind='linear')
+    return f_interp(x_new).astype(np.float32)
 
 def mirror_clip(clip):
     m = clip.copy()
@@ -26,12 +36,22 @@ def mirror_clip(clip):
 
 for f in glob.glob(os.path.join(folder, "*_clip_*.csv")):
     df = pd.read_csv(f, header=None)
-    if df.shape == (60, 88):
-        val = df.values.astype("float32")
+    val = df.values.astype("float32")
+    
+    # If 84 columns (early recordings without explicit wrist columns), pad to 88
+    if val.shape[1] == 84:
+        padded = np.zeros((val.shape[0], 88), dtype=np.float32)
+        padded[:, :84] = val
+        padded[:, 84:86] = val[:, 0:2]    # Left wrist from landmark 0
+        padded[:, 86:88] = val[:, 42:44]  # Right wrist from landmark 0
+        val = padded
+
+    if val.shape[1] == 88 and val.shape[0] >= 20:
+        val_60 = resample_clip(val, 60)
         lbl = os.path.basename(f).split("_")[0]
-        X.append(val)
+        X.append(val_60)
         y.append(lbl)
-        X.append(mirror_clip(val))
+        X.append(mirror_clip(val_60))
         y.append(lbl)
 
 X = np.array(X)
