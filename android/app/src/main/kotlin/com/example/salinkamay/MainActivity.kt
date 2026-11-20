@@ -755,10 +755,6 @@ class MainActivity : FlutterActivity() {
                     updateFlash(enable)
                     result.success(null)
                 }
-                "flipCamera" -> {
-                    flipCamera()
-                    result.success(null)
-                }
                 "toggleSkeleton" -> {
                     toggleSkeleton()
                     result.success(null)
@@ -1479,15 +1475,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun flipCamera() {
-        cameraSelector = if (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA) {
-            CameraSelector.DEFAULT_BACK_CAMERA
-        } else {
-            CameraSelector.DEFAULT_FRONT_CAMERA
-        }
-        handOverlay.isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive)
-        startCamera(useTexture = (currentMode == "translate"))
-    }
 
     private fun toggleSkeleton() {
         isSkeletonVisible = !isSkeletonVisible

@@ -35,8 +35,9 @@ class CameraTranslatorScreen extends StatefulWidget {
 class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     with TickerProviderStateMixin {
   static const _nativeChannel = MethodChannel('com.example.salinkamay/camera');
-  static const _predictionChannel =
-  EventChannel('com.example.salinkamay/sign_predictions');
+  static const _predictionChannel = EventChannel(
+    'com.example.salinkamay/sign_predictions',
+  );
 
   final GlobalKey _cameraBoxKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
@@ -44,11 +45,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   int? _textureId;
 
   late final AnimationController _faceFadeController;
-
-  // Camera switch state
-  bool _isFrontCamera = true; // matches Kotlin's DEFAULT_FRONT_CAMERA
-  bool _isSwitching = false;
-  late final AnimationController _switchController;
 
   // Controls state
   bool _isHandDetected = false;
@@ -86,10 +82,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _faceFadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
-    );
-    _switchController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 350),
     );
     _initTts();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -153,7 +145,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
     for (final chip in chips) {
       String text = chip;
-      for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
+      for (final exp in [
+        "Questioning",
+        "Negative",
+        "Neutral",
+        "Happy",
+        "None",
+      ]) {
         if (text.endsWith(exp)) {
           text = text.substring(0, text.length - exp.length);
           break;
@@ -188,7 +186,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     final ready = await _setupTagalog();
     if (!ready) {
       _showMessage(
-          'Tagalog voice not installed. Install it in Settings > Language > Text-to-speech.');
+        'Tagalog voice not installed. Install it in Settings > Language > Text-to-speech.',
+      );
       return;
     }
     await _tts.setSpeechRate(TTS_SPEECH_RATE);
@@ -205,26 +204,32 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // -------------------------------------------------------- Predictions
 
   void _startListeningToPredictions() {
     _predictionSubscription?.cancel();
-    _predictionSubscription =
-        _predictionChannel.receiveBroadcastStream().listen((event) {
+    _predictionSubscription = _predictionChannel
+        .receiveBroadcastStream()
+        .listen((event) {
           if (event is Map) {
             final motion = event['motion'] as String?;
             if (motion != null && motion.isNotEmpty) {
-              final motionConfidence = (event['confidence'] as num?)?.toDouble();
+              final motionConfidence = (event['confidence'] as num?)
+                  ?.toDouble();
               _handleMotionLetter(motion, motionConfidence);
               return;
             }
 
             final rawLetter = event['letter'] as String?;
             final rawConfidence = (event['confidence'] as num?)?.toDouble();
-            final rawDetected = event['detected'] as bool? ?? (rawLetter != null && rawLetter != '-');
+            final rawDetected =
+                event['detected'] as bool? ??
+                (rawLetter != null && rawLetter != '-');
 
             final letter = _showHand ? rawLetter : null;
             final confidence = _showHand ? rawConfidence : null;
@@ -281,7 +286,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               }
               expression = event['expression'] as String? ?? "None";
             }
-            final hasFace = _showFace && showSkeleton && facePoints.isNotEmpty && expression != "None";
+            final hasFace =
+                _showFace &&
+                showSkeleton &&
+                facePoints.isNotEmpty &&
+                expression != "None";
 
             if (mounted) {
               final hadFace =
@@ -318,13 +327,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   void _handlePrediction(String? letter, double? confidence) {
-    final valid = letter != null &&
+    final valid =
+        letter != null &&
         letter.isNotEmpty &&
         confidence != null &&
         confidence >= MIN_CONFIDENCE;
 
     if (!mounted) return;
-    final holding = _motionHoldUntil != null && DateTime.now().isBefore(_motionHoldUntil!);
+    final holding =
+        _motionHoldUntil != null && DateTime.now().isBefore(_motionHoldUntil!);
 
     setState(() {
       if (!valid) {
@@ -383,7 +394,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
     final now = DateTime.now();
     final recentChipsCount = _autoChipTimes
-        .where((t) => now.difference(t).inMilliseconds <= MOTION_REPLACE_WINDOW_MS)
+        .where(
+          (t) => now.difference(t).inMilliseconds <= MOTION_REPLACE_WINDOW_MS,
+        )
         .length;
 
     setState(() {
@@ -391,7 +404,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       while (_recognizedWords.isNotEmpty && removed < recentChipsCount) {
         final lastToken = _recognizedWords.last;
         String baseText = lastToken;
-        for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
+        for (final exp in [
+          "Questioning",
+          "Negative",
+          "Neutral",
+          "Happy",
+          "None",
+        ]) {
           if (baseText.endsWith(exp)) {
             baseText = baseText.substring(0, baseText.length - exp.length);
             break;
@@ -418,7 +437,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       }
       _detectedLetter = letterToAdd;
       _detectedConfidence = confidence;
-      _motionHoldUntil = DateTime.now().add(const Duration(milliseconds: MOTION_DISPLAY_MS));
+      _motionHoldUntil = DateTime.now().add(
+        const Duration(milliseconds: MOTION_DISPLAY_MS),
+      );
       _resetHoldLock();
     });
   }
@@ -445,11 +466,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   void _showEyeMenu(BuildContext btnContext) {
     final RenderBox button = btnContext.findRenderObject() as RenderBox;
-    final RenderBox overlay = Overlay.of(btnContext).context.findRenderObject() as RenderBox;
+    final RenderBox overlay =
+        Overlay.of(btnContext).context.findRenderObject() as RenderBox;
     final RelativeRect position = RelativeRect.fromRect(
       Rect.fromPoints(
         button.localToGlobal(Offset.zero, ancestor: overlay),
-        button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
+        button.localToGlobal(
+          button.size.bottomRight(Offset.zero),
+          ancestor: overlay,
+        ),
       ),
       Offset.zero & overlay.size,
     );
@@ -484,7 +509,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         Switch(
                           value: _showHand,
                           activeColor: const Color(0xFF2B6BFF),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                           onChanged: (val) {
                             setState(() {
                               _showHand = val;
@@ -516,7 +542,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         Switch(
                           value: _showFace,
                           activeColor: const Color(0xFF2B6BFF),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                           onChanged: (val) {
                             setState(() {
                               _showFace = val;
@@ -546,31 +573,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       await _nativeChannel.invokeMethod('toggleCameraActiveState');
     } catch (e) {
       debugPrint("Failed to toggle camera active state: $e");
-    }
-  }
-
-  Future<void> _switchCamera() async {
-    if (_isSwitching || !_isCameraEnabled) return;
-    setState(() => _isSwitching = true);
-    // Trigger full 360° rotation animation
-    _switchController.forward(from: 0.0);
-    try {
-      await _nativeChannel.invokeMethod('flipCamera');
-      if (mounted) {
-        setState(() {
-          _isFrontCamera = !_isFrontCamera;
-          // Clear stale landmarks so old-camera skeletons don't flash
-          _landmarkHands = [];
-          _landmarkFace = [];
-          _isHandDetected = false;
-          _detectedLetter = null;
-          _detectedConfidence = null;
-        });
-      }
-    } catch (e) {
-      debugPrint("Failed to switch camera: $e");
-    } finally {
-      if (mounted) setState(() => _isSwitching = false);
     }
   }
 
@@ -634,7 +636,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   @override
   void dispose() {
     _faceFadeController.dispose();
-    _switchController.dispose();
     _tts.stop();
     _scrollController.dispose();
     _predictionSubscription?.cancel();
@@ -653,9 +654,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         statusBarColor: Colors.transparent,
       ),
       child: Theme(
-        data: ThemeData.dark().copyWith(
-          scaffoldBackgroundColor: bgColor,
-        ),
+        data: ThemeData.dark().copyWith(scaffoldBackgroundColor: bgColor),
         child: Scaffold(
           backgroundColor: bgColor,
           body: OrientationBuilder(
@@ -683,7 +682,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             children: [
               // (a) Fixed 3:4 Camera Preview with overlays
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 10,
+                ),
                 child: _buildCameraPreview(),
               ),
 
@@ -770,7 +772,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 break;
             }
             if (index == 0) {
-              Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/home',
+                (route) => false,
+              );
             } else {
               Navigator.pushReplacementNamed(context, routeName);
             }
@@ -823,9 +829,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     // 3. Vertical column of flash/eye/power buttons on the right
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Center(
-                        child: _buildControlButtonsColumn(),
-                      ),
+                      child: Center(child: _buildControlButtonsColumn()),
                     ),
                   ],
                 ),
@@ -888,8 +892,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 top: 12,
                 left: 12,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF2B6BFF),
                     borderRadius: BorderRadius.circular(20),
@@ -967,9 +973,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           },
         ),
         const SizedBox(height: 12),
-        // Camera switch button (front/rear)
-        _buildSwitchCameraButton(),
-        const SizedBox(height: 12),
         _buildControlButton(
           icon: Icons.power_settings_new,
           isActive: _isCameraEnabled,
@@ -977,35 +980,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           onTap: _toggleCameraPower,
         ),
       ],
-    );
-  }
-
-  Widget _buildSwitchCameraButton() {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: (_isSwitching || !_isCameraEnabled) ? null : _switchCamera,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _isSwitching
-              ? const Color(0x44000000)
-              : const Color(0x66000000),
-        ),
-        child: RotationTransition(
-          turns: Tween(begin: 0.0, end: 1.0).animate(
-            CurvedAnimation(parent: _switchController, curve: Curves.easeInOut),
-          ),
-          child: Icon(
-            Icons.cameraswitch_rounded,
-            color: _isCameraEnabled && !_isSwitching
-                ? Colors.white
-                : Colors.white38,
-            size: 20,
-          ),
-        ),
-      ),
     );
   }
 
@@ -1025,7 +999,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isActive && enabled ? const Color(0xFF2B6BFF) : const Color(0x66000000),
+          color: isActive && enabled
+              ? const Color(0xFF2B6BFF)
+              : const Color(0x66000000),
         ),
         child: Icon(
           icon,
@@ -1054,10 +1030,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: dotColor,
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: dotColor),
           ),
           const SizedBox(width: 6),
           Text(
@@ -1102,8 +1075,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             onPressed: () => Navigator.pop(context),
           ),
           if (isCompact)
@@ -1135,8 +1111,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               ],
             ),
           IconButton(
-            icon: const Icon(Icons.info_outline_rounded,
-                color: Colors.white, size: 22),
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
             onPressed: () => _showSignsSheet(context),
           ),
         ],
@@ -1228,7 +1207,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               child: Text(
                 '${(_detectedConfidence! * 100).toStringAsFixed(0)}%',
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
         ],
@@ -1279,8 +1260,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     onPressed: isEmpty
                         ? null
                         : () => _isSpeaking ? _stopSpeaking() : _speak(),
-                    icon: Icon(_isSpeaking ? Icons.stop : Icons.volume_up,
-                        size: 20),
+                    icon: Icon(
+                      _isSpeaking ? Icons.stop : Icons.volume_up,
+                      size: 20,
+                    ),
                     label: Text(_isSpeaking ? 'Stop' : 'Speak'),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1290,7 +1273,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                       disabledForegroundColor: Colors.white38,
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -1337,86 +1321,109 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               ],
             )
           else
-            Builder(builder: (context) {
-              int lastNonSpaceIndex = -1;
-              for (int i = _recognizedWords.length - 1; i >= 0; i--) {
-                if (_recognizedWords[i].trim().isNotEmpty) {
-                  lastNonSpaceIndex = i;
-                  break;
+            Builder(
+              builder: (context) {
+                int lastNonSpaceIndex = -1;
+                for (int i = _recognizedWords.length - 1; i >= 0; i--) {
+                  if (_recognizedWords[i].trim().isNotEmpty) {
+                    lastNonSpaceIndex = i;
+                    break;
+                  }
                 }
-              }
 
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List.generate(_recognizedWords.length, (index) {
-                  final token = _recognizedWords[index];
-                  final isSpace = token == ' ';
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(_recognizedWords.length, (index) {
+                    final token = _recognizedWords[index];
+                    final isSpace = token == ' ';
 
-                  String displayText = token;
-                  String expression = "None";
-                  for (final exp in ["Questioning", "Negative", "Neutral", "Happy", "None"]) {
-                    if (token.endsWith(exp)) {
-                      expression = exp;
-                      displayText = token.substring(0, token.length - exp.length);
-                      break;
+                    String displayText = token;
+                    String expression = "None";
+                    for (final exp in [
+                      "Questioning",
+                      "Negative",
+                      "Neutral",
+                      "Happy",
+                      "None",
+                    ]) {
+                      if (token.endsWith(exp)) {
+                        expression = exp;
+                        displayText = token.substring(
+                          0,
+                          token.length - exp.length,
+                        );
+                        break;
+                      }
                     }
-                  }
 
-                  Color? dotColor;
-                  if (showSkeleton) {
-                    if (expression == "Neutral") {
-                      dotColor = Colors.grey;
-                    } else if (expression == "Questioning") {
-                      dotColor = Colors.amber;
-                    } else if (expression == "Happy") {
-                      dotColor = Colors.green;
-                    } else if (expression == "Negative") {
-                      dotColor = Colors.red;
+                    Color? dotColor;
+                    if (showSkeleton) {
+                      if (expression == "Neutral") {
+                        dotColor = Colors.grey;
+                      } else if (expression == "Questioning") {
+                        dotColor = Colors.amber;
+                      } else if (expression == "Happy") {
+                        dotColor = Colors.green;
+                      } else if (expression == "Negative") {
+                        dotColor = Colors.red;
+                      }
                     }
-                  }
 
-                  final isLastQuestion = (index == lastNonSpaceIndex) && expression == "Questioning";
-                  final formattedText = displayLabel(displayText);
-                  final textToShow = isLastQuestion ? '$formattedText?' : formattedText;
+                    final isLastQuestion =
+                        (index == lastNonSpaceIndex) &&
+                        expression == "Questioning";
+                    final formattedText = displayLabel(displayText);
+                    final textToShow = isLastQuestion
+                        ? '$formattedText?'
+                        : formattedText;
 
-                  return Chip(
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (dotColor != null) ...[
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: dotColor,
+                    return Chip(
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (dotColor != null) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: dotColor,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            isSpace ? '\u2423' : textToShow,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
                             ),
                           ),
-                          const SizedBox(width: 6),
                         ],
-                        Text(
-                          isSpace ? '\u2423' : textToShow,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                        ),
-                      ],
-                    ),
-                    backgroundColor:
-                    isSpace ? const Color(0xFF475569) : const Color(0xFF2B6BFF),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20)),
-                    deleteIcon:
-                    const Icon(Icons.close, color: Colors.white, size: 16),
-                    onDeleted: () {
-                      setState(() {
-                        _recognizedWords.removeAt(index);
-                        _resetHoldLock();
-                      });
-                    },
-                  );
-                }),
-              );
-            }),
+                      ),
+                      backgroundColor: isSpace
+                          ? const Color(0xFF475569)
+                          : const Color(0xFF2B6BFF),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      deleteIcon: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      onDeleted: () {
+                        setState(() {
+                          _recognizedWords.removeAt(index);
+                          _resetHoldLock();
+                        });
+                      },
+                    );
+                  }),
+                );
+              },
+            ),
         ],
       ),
     );
@@ -1471,19 +1478,27 @@ class _SignsSheetState extends State<_SignsSheet> {
     final base = _query.isEmpty
         ? List<String>.from(widget.labels)
         : widget.labels
-            .where((l) =>
-                displayLabel(l).toLowerCase().contains(_query) ||
-                l.toLowerCase().contains(_query))
-            .toList();
+              .where(
+                (l) =>
+                    displayLabel(l).toLowerCase().contains(_query) ||
+                    l.toLowerCase().contains(_query),
+              )
+              .toList();
 
     switch (_sort) {
       case _SortMode.az:
-        base.sort((a, b) =>
-            displayLabel(a).toUpperCase().compareTo(displayLabel(b).toUpperCase()));
+        base.sort(
+          (a, b) => displayLabel(
+            a,
+          ).toUpperCase().compareTo(displayLabel(b).toUpperCase()),
+        );
         break;
       case _SortMode.za:
-        base.sort((a, b) =>
-            displayLabel(b).toUpperCase().compareTo(displayLabel(a).toUpperCase()));
+        base.sort(
+          (a, b) => displayLabel(
+            b,
+          ).toUpperCase().compareTo(displayLabel(a).toUpperCase()),
+        );
         break;
       case _SortMode.newest:
         base.sort((a, b) {
@@ -1532,7 +1547,9 @@ class _SignsSheetState extends State<_SignsSheet> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
@@ -1567,19 +1584,22 @@ class _SignsSheetState extends State<_SignsSheet> {
                   decoration: InputDecoration(
                     hintText: 'Search signs…',
                     hintStyle: const TextStyle(color: Colors.white38),
-                    prefixIcon:
-                        const Icon(Icons.search, color: Colors.white38),
+                    prefixIcon: const Icon(Icons.search, color: Colors.white38),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
-                            icon:
-                                const Icon(Icons.clear, color: Colors.white38),
+                            icon: const Icon(
+                              Icons.clear,
+                              color: Colors.white38,
+                            ),
                             onPressed: () => _search.clear(),
                           )
                         : null,
                     filled: true,
                     fillColor: const Color(0xFF1E293B),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -1591,8 +1611,7 @@ class _SignsSheetState extends State<_SignsSheet> {
 
               // ── sort chips ──
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
                     _SortChip(
@@ -1631,14 +1650,18 @@ class _SignsSheetState extends State<_SignsSheet> {
                     : ListView.builder(
                         controller: scrollController,
                         padding: const EdgeInsets.symmetric(
-                            vertical: 6, horizontal: 12),
+                          vertical: 6,
+                          horizontal: 12,
+                        ),
                         itemCount: items.length,
                         itemBuilder: (_, i) {
                           final raw = items[i];
                           final display = displayLabel(raw);
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 2),
+                              horizontal: 12,
+                              vertical: 2,
+                            ),
                             leading: Container(
                               width: 40,
                               height: 40,
@@ -1671,7 +1694,9 @@ class _SignsSheetState extends State<_SignsSheet> {
                                 ? Text(
                                     raw,
                                     style: const TextStyle(
-                                        color: Colors.white38, fontSize: 11),
+                                      color: Colors.white38,
+                                      fontSize: 11,
+                                    ),
                                   )
                                 : null,
                           );
@@ -1703,12 +1728,9 @@ class _SortChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? const Color(0xFF2B6BFF)
-              : const Color(0xFF1E293B),
+          color: selected ? const Color(0xFF2B6BFF) : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected ? const Color(0xFF2B6BFF) : Colors.white12,
@@ -1718,8 +1740,7 @@ class _SortChip extends StatelessWidget {
           label,
           style: TextStyle(
             color: selected ? Colors.white : Colors.white54,
-            fontWeight:
-                selected ? FontWeight.bold : FontWeight.normal,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             fontSize: 13,
           ),
         ),
@@ -1756,10 +1777,8 @@ class _FaceOverlayPainter extends CustomPainter {
       return;
     }
 
-    Offset p(Offset o) => Offset(
-          (mirror ? 1.0 - o.dx : o.dx) * size.width,
-          o.dy * size.height,
-        );
+    Offset p(Offset o) =>
+        Offset((mirror ? 1.0 - o.dx : o.dx) * size.width, o.dy * size.height);
 
     final mappedPoints = facePoints.map((pt) => p(pt)).toList();
 
@@ -1834,10 +1853,7 @@ class _FaceOverlayPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     canvas.drawRRect(tagRect, tagBgPaint);
-    textPainter.paint(
-      canvas,
-      Offset(tagLeft + paddingH, tagTop + paddingV),
-    );
+    textPainter.paint(canvas, Offset(tagLeft + paddingH, tagTop + paddingV));
   }
 
   @override
