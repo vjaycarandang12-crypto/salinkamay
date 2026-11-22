@@ -275,22 +275,36 @@ class MainActivity : FlutterActivity() {
                 if (currentMode == "translate") updateStatusBadge(handDetected)
                 if (currentMode == "record") updateRecordHandChip(landmarks, handednesses)
             }
-            if (isRecording && handDetected && !isClipMode && !isVideoImportActive) {
+            if (currentMode == "record" && isRecording && handDetected) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
                 recordedFrames.add(frameData.toList())
-                if (recordedFrames.size == 30) {
-                    val batch = ArrayList(recordedFrames)
-                    recordedFrames.clear()
-                    saveStatic30FrameBatch(batch)
+
+                if (!isClipMode) {
+                    if (recordedFrames.size == 30) {
+                        val batch = ArrayList(recordedFrames)
+                        recordedFrames.clear()
+                        saveStatic30FrameBatch(batch)
+                    }
+                } else {
+                    runOnUiThread {
+                        if (::recordHandChip.isInitialized) {
+                            recordHandChip.text = "Recording: ${recordedFrames.size} frames"
+                        }
+                    }
+                }
+
+                if (isFaceMode) {
+                    val blendshapes = faceExpressionHelper?.currentBlendshapes
+                    if (blendshapes != null && blendshapes.size == 52) {
+                        faceFrames.add(blendshapes.toList())
+                    }
                 }
             }
-            if (isVideoImportActive) {
+
+            if (isVideoImportActive && handDetected) {
                 val label = getSanitizedLabel()
-                val canSave = label.isNotEmpty() && (isRecording || isClipMode)
-
-                if (handDetected && canSave) {
+                if (label.isNotEmpty()) {
                     val frameData = normalizeHandLandmarks(landmarks, handednesses)
-
                     if (!isClipMode) {
                         recordedFrames.add(frameData.toList())
                         importedSavedCount++
@@ -305,6 +319,8 @@ class MainActivity : FlutterActivity() {
                             recordedFrames.clear()
                             saveStatic30FrameBatch(batch)
                         }
+                    } else {
+                        recordedFrames.add(frameData.toList())
                     }
 
                     if (isFaceMode) {
@@ -315,7 +331,8 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
-            val isSegmentDetectionActive = detectMode != "static" && (currentMode == "translate" || (currentMode == "record" && isClipMode && (isRecording || isVideoImportActive)))
+
+            val isSegmentDetectionActive = (currentMode == "translate" && detectMode != "static")
             var movementValue = 0f
             val now = SystemClock.elapsedRealtime()
 
@@ -1228,6 +1245,15 @@ class MainActivity : FlutterActivity() {
         showSavedNotification("Saved: $label", "2H total: $twoHTotal")
     }
 
+    private fun showSavedFaceNotification(label: String) {
+        val externalDir = getExternalFilesDir(null)
+        val faceTotal = externalDir?.listFiles()?.count {
+            it.isFile && it.name.startsWith("${label}_face_") && it.name.endsWith(".csv")
+        } ?: 0
+
+        showSavedNotification("Saved face: $label", "Face total: $faceTotal")
+    }
+
     private fun setupTranslationUI() {
         val marginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
         val margin16 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
@@ -1911,7 +1937,10 @@ class MainActivity : FlutterActivity() {
 
     private fun saveStatic30FrameBatch(frames: List<List<Float>>) {
         val label = getSanitizedLabel()
-        if (label.isEmpty()) return
+        if (label.isEmpty()) {
+            Log.e("MainActivity", "Static batch save failed: label input is empty")
+            return
+        }
         var date = Date()
         val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
         val externalDir = getExternalFilesDir(null)
@@ -1930,19 +1959,21 @@ class MainActivity : FlutterActivity() {
             FileOutputStream(file).use { output ->
                 frames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
+            Log.i("MainActivity", "Static batch saved successfully for $label: ${file.name}")
             if (isTwoHandsMode) {
                 showSaved2HNotification(label)
             } else {
                 showSavedStaticNotification(label)
             }
         } catch (e: Exception) {
-            Log.e("MainActivity", "Failed to save static CSV batch", e)
+            Log.e("MainActivity", "Static batch save failed for $label: ${e.message}", e)
         }
     }
 
     private fun saveRecordedData() {
         val label = getSanitizedLabel()
         if (label.isEmpty()) {
+            Log.e("MainActivity", "Save failed: empty label input")
             recordedFrames.clear()
             faceFrames.clear()
             return
@@ -1950,23 +1981,54 @@ class MainActivity : FlutterActivity() {
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
 
         if (recordedFrames.isNotEmpty()) {
-            try {
-                val fileName = if (isClipMode) "${label}_clip_$timestamp.csv" else "${label}_$timestamp.csv"
-                val file = File(getExternalFilesDir(null), fileName)
-                FileOutputStream(file).use { output ->
-                    recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
-                }
+            if (isClipMode) {
                 if (isTwoHandsMode) {
-                    showSaved2HNotification(label)
-                } else if (isClipMode) {
-                    showSavedClipNotification(label)
-                } else {
-                    showSavedStaticNotification(label)
+                    val twoHandFramesCount = recordedFrames.count { frame ->
+                        (frame[84] != 0f || frame[85] != 0f) && (frame[86] != 0f || frame[87] != 0f)
+                    }
+                    if (twoHandFramesCount.toFloat() / recordedFrames.size.toFloat() < 0.80f) {
+                        Log.e("MainActivity", "Clip save skipped for $label: <80% 2-hand ratio (${twoHandFramesCount}/${recordedFrames.size})")
+                        Toast.makeText(this, "Skipped: <80% 2-hand frames", Toast.LENGTH_SHORT).show()
+                        recordedFrames.clear()
+                        return
+                    }
                 }
-            } catch (e: Exception) {
-                Log.e("MainActivity", "Failed to save CSV", e)
-            } finally {
-                recordedFrames.clear()
+                try {
+                    val resampled = resampleSegment(recordedFrames.map { it.toFloatArray() }, RESAMPLED_FRAMES_COUNT)
+                    val fileName = "${label}_clip_$timestamp.csv"
+                    val file = File(getExternalFilesDir(null), fileName)
+                    FileOutputStream(file).use { output ->
+                        resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                    }
+                    Log.i("MainActivity", "Clip saved successfully for $label: $fileName (${resampled.size}x88)")
+                    if (isTwoHandsMode) {
+                        showSaved2HNotification(label)
+                    } else {
+                        showSavedClipNotification(label)
+                    }
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Clip save failed for $label: ${e.message}", e)
+                } finally {
+                    recordedFrames.clear()
+                }
+            } else {
+                try {
+                    val fileName = "${label}_$timestamp.csv"
+                    val file = File(getExternalFilesDir(null), fileName)
+                    FileOutputStream(file).use { output ->
+                        recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+                    }
+                    Log.i("MainActivity", "Static data saved successfully for $label: $fileName (${recordedFrames.size} frames)")
+                    if (isTwoHandsMode) {
+                        showSaved2HNotification(label)
+                    } else {
+                        showSavedStaticNotification(label)
+                    }
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Static save failed for $label: ${e.message}", e)
+                } finally {
+                    recordedFrames.clear()
+                }
             }
         }
 
@@ -1977,9 +2039,10 @@ class MainActivity : FlutterActivity() {
                 FileOutputStream(faceFile).use { output ->
                     faceFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                 }
-                Toast.makeText(this, "Saved face: ${faceFrames.size} frames", Toast.LENGTH_SHORT).show()
+                Log.i("MainActivity", "Face data saved successfully for $label: $faceFileName")
+                showSavedFaceNotification(label)
             } catch (e: Exception) {
-                Log.e("MainActivity", "Failed to save face CSV", e)
+                Log.e("MainActivity", "Face save failed for $label: ${e.message}", e)
             } finally {
                 faceFrames.clear()
             }
