@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
+import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,11 @@ const double MIN_CONFIDENCE = 0.80; // ignore predictions below this
 const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
 const int MOTION_REPLACE_WINDOW_MS = 2000;
 const int MOTION_DISPLAY_MS = 1000;
+const int signCooldownMs = 800;
+
+const ambiguousGroups = [
+  ['V', '2'],
+];
 
 const Map<String, String> displayNames = {
   'TAPOSNA': 'TAPOS NA',
@@ -71,6 +77,16 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   int _consecutiveFrames = 0;
   bool _hasConfirmedCurrent = false;
   final List<DateTime> _autoChipTimes = [];
+  bool _isAmbiguousPopupOpen = false;
+  DateTime? _signCooldownUntil;
+  String? _lastConfirmedSign;
+  bool _hasLostOrChangedSignSinceConfirm = true;
+
+  // CLIP Notification state
+  Timer? _clipToastTimer;
+  late final AnimationController _clipToastFadeController;
+  List<TextSpan>? _clipToastSpans;
+  bool _clipToastIsAccepted = false;
 
   // Text-to-speech
   late final FlutterTts _tts;
@@ -82,6 +98,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _faceFadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
+    );
+    _clipToastFadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
     );
     _initTts();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -219,9 +239,31 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           if (event is Map) {
             final motion = event['motion'] as String?;
             if (motion != null && motion.isNotEmpty) {
+              if (_signCooldownUntil != null &&
+                  DateTime.now().isBefore(_signCooldownUntil!)) {
+                return;
+              }
               final motionConfidence = (event['confidence'] as num?)
                   ?.toDouble();
               _handleMotionLetter(motion, motionConfidence);
+              _showClipNotification(
+                isAccepted: true,
+                label: motion,
+                confidence: motionConfidence,
+              );
+              return;
+            }
+
+            final clipIgnored = event['clip_ignored'] as String?;
+            if (clipIgnored != null && clipIgnored.isNotEmpty) {
+              final reason = event['reason'] as String?;
+              final confidence = (event['confidence'] as num?)?.toDouble();
+              _showClipNotification(
+                isAccepted: false,
+                label: clipIgnored,
+                reason: reason,
+                confidence: confidence,
+              );
               return;
             }
 
@@ -326,7 +368,110 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _hasConfirmedCurrent = false;
   }
 
+  void _addAmbiguousChoice(String chosenLabel) {
+    setState(() {
+      if (_isWordSign(chosenLabel)) {
+        if (_recognizedWords.isNotEmpty && _recognizedWords.last != ' ') {
+          _recognizedWords.add(' ');
+        }
+        _recognizedWords.add(chosenLabel + _faceExpression);
+        _recognizedWords.add(' ');
+      } else {
+        _recognizedWords.add(chosenLabel + _faceExpression);
+      }
+      _autoChipTimes.add(DateTime.now());
+      if (_autoChipTimes.length > 5) {
+        _autoChipTimes.removeAt(0);
+      }
+      _signCooldownUntil = DateTime.now().add(
+        const Duration(milliseconds: signCooldownMs),
+      );
+      _lastConfirmedSign = chosenLabel;
+      _hasLostOrChangedSignSinceConfirm = false;
+      _showClipNotification(
+        isAccepted: true,
+        label: chosenLabel,
+        confidence: _detectedConfidence,
+      );
+      _resetHoldLock();
+    });
+  }
+
+  void _showAmbiguousPopup(List<String> group) {
+    _isAmbiguousPopupOpen = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return PopScope(
+          canPop: false,
+          child: Dialog(
+            backgroundColor: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Select Sign',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 16,
+                    runSpacing: 16,
+                    children: group.map((lbl) {
+                      return ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2B6BFF),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 16,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                          _isAmbiguousPopupOpen = false;
+                          _addAmbiguousChoice(lbl);
+                        },
+                        child: Text(
+                          displayLabel(lbl),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _handlePrediction(String? letter, double? confidence) {
+    if (_isAmbiguousPopupOpen) return;
+
+    final inCooldown =
+        _signCooldownUntil != null &&
+        DateTime.now().isBefore(_signCooldownUntil!);
+
     final valid =
         letter != null &&
         letter.isNotEmpty &&
@@ -343,6 +488,16 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           _detectedLetter = null;
           _detectedConfidence = null;
         }
+        _hasLostOrChangedSignSinceConfirm = true;
+        _resetHoldLock();
+        return;
+      }
+
+      if (letter != _lastConfirmedSign) {
+        _hasLostOrChangedSignSinceConfirm = true;
+      }
+
+      if (inCooldown) {
         _resetHoldLock();
         return;
       }
@@ -361,20 +516,49 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       }
 
       if (_consecutiveFrames >= HOLD_FRAME_THRESHOLD && !_hasConfirmedCurrent) {
-        if (_isWordSign(letter)) {
-          if (_recognizedWords.isNotEmpty && _recognizedWords.last != ' ') {
-            _recognizedWords.add(' ');
+        if (letter == _lastConfirmedSign &&
+            !_hasLostOrChangedSignSinceConfirm) {
+          return;
+        }
+
+        List<String>? group;
+        for (final g in ambiguousGroups) {
+          if (g.contains(letter)) {
+            group = g;
+            break;
           }
-          _recognizedWords.add(letter + _faceExpression);
-          _recognizedWords.add(' ');
+        }
+
+        if (group != null) {
+          _hasConfirmedCurrent = true;
+          _showAmbiguousPopup(group);
         } else {
-          _recognizedWords.add(letter + _faceExpression);
+          if (_isWordSign(letter)) {
+            if (_recognizedWords.isNotEmpty && _recognizedWords.last != ' ') {
+              _recognizedWords.add(' ');
+            }
+            _recognizedWords.add(letter + _faceExpression);
+            _recognizedWords.add(' ');
+          } else {
+            _recognizedWords.add(letter + _faceExpression);
+          }
+          _autoChipTimes.add(DateTime.now());
+          if (_autoChipTimes.length > 5) {
+            _autoChipTimes.removeAt(0);
+          }
+          _hasConfirmedCurrent = true;
+          _signCooldownUntil = DateTime.now().add(
+            const Duration(milliseconds: signCooldownMs),
+          );
+          _lastConfirmedSign = letter;
+          _hasLostOrChangedSignSinceConfirm = false;
+          _showClipNotification(
+            isAccepted: true,
+            label: letter,
+            confidence: confidence,
+          );
+          _resetHoldLock();
         }
-        _autoChipTimes.add(DateTime.now());
-        if (_autoChipTimes.length > 5) {
-          _autoChipTimes.removeAt(0);
-        }
-        _hasConfirmedCurrent = true;
       }
     });
   }
@@ -440,6 +624,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       _motionHoldUntil = DateTime.now().add(
         const Duration(milliseconds: MOTION_DISPLAY_MS),
       );
+      _signCooldownUntil = DateTime.now().add(
+        const Duration(milliseconds: signCooldownMs),
+      );
+      _lastConfirmedSign = letterToAdd;
+      _hasLostOrChangedSignSinceConfirm = false;
       _resetHoldLock();
     });
   }
@@ -635,6 +824,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   @override
   void dispose() {
+    _clipToastTimer?.cancel();
+    _clipToastFadeController.dispose();
     _faceFadeController.dispose();
     _tts.stop();
     _scrollController.dispose();
@@ -841,6 +1032,165 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
   }
 
+  // ------------------------------------------------------ CLIP Notifications
+
+  List<TextSpan>? _buildClipToastSpans({
+    required bool isAccepted,
+    required String label,
+    String? reason,
+    double? confidence,
+  }) {
+    final cleanLabel = displayLabel(label);
+    final confPercent = confidence != null ? (confidence * 100).toInt() : 0;
+
+    if (isAccepted) {
+      return [
+        const TextSpan(text: "Detected: "),
+        TextSpan(
+          text: cleanLabel,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        TextSpan(text: " ($confPercent%)"),
+      ];
+    }
+
+    final lowerReason = (reason ?? '').toLowerCase();
+
+    if (lowerReason.contains("low conf") || lowerReason.contains("low confidence")) {
+      return [
+        const TextSpan(text: "Not sure: "),
+        TextSpan(
+          text: cleanLabel,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        TextSpan(text: " ($confPercent%). Try again, signing slowly."),
+      ];
+    } else if (lowerReason.contains("too short")) {
+      return [
+        const TextSpan(text: "Sign too short. Sign it a little slower."),
+      ];
+    } else if (lowerReason.contains("too slow") ||
+        lowerReason.contains("insufficient wrist travel") ||
+        lowerReason.contains("too still") ||
+        lowerReason.contains("movement") ||
+        lowerReason.contains("travel")) {
+      return [
+        const TextSpan(text: "Not enough movement. Move your hand more."),
+      ];
+    } else if (lowerReason.contains("start mismatch") ||
+        lowerReason.contains("start") ||
+        lowerReason.contains("hand shape")) {
+      return [
+        const TextSpan(text: "Wrong start hand shape for "),
+        TextSpan(
+          text: cleanLabel,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const TextSpan(text: "."),
+      ];
+    } else {
+      return [
+        const TextSpan(text: "Not sure: "),
+        TextSpan(
+          text: cleanLabel,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const TextSpan(text: ". Try again, signing slowly."),
+      ];
+    }
+  }
+
+  void _showClipNotification({
+    required bool isAccepted,
+    required String label,
+    String? reason,
+    double? confidence,
+  }) {
+    if (!mounted) return;
+
+    if (!isAccepted) {
+      if (_signCooldownUntil != null &&
+          DateTime.now().isBefore(_signCooldownUntil!)) {
+        return;
+      }
+      if (reason?.toLowerCase().contains("cooldown") == true) {
+        return;
+      }
+    }
+
+    final spans = _buildClipToastSpans(
+      isAccepted: isAccepted,
+      label: label,
+      reason: reason,
+      confidence: confidence,
+    );
+    if (spans == null) return;
+
+    _clipToastTimer?.cancel();
+
+    setState(() {
+      _clipToastSpans = spans;
+      _clipToastIsAccepted = isAccepted;
+    });
+
+    _clipToastFadeController.forward(from: 0.0);
+
+    _clipToastTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) {
+        _clipToastFadeController.reverse();
+      }
+    });
+  }
+
+  Widget _buildClipToastWidget() {
+    if (_clipToastSpans == null) return const SizedBox.shrink();
+
+    final bgColor = _clipToastIsAccepted
+        ? const Color(0xFF16A34A)
+        : const Color(0xFFEA580C);
+
+    final icon = _clipToastIsAccepted
+        ? Icons.check_circle_rounded
+        : Icons.warning_amber_rounded;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: RichText(
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  height: 1.3,
+                ),
+                children: _clipToastSpans,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCameraPreview() {
     return ClipRRect(
       key: _cameraBoxKey,
@@ -875,12 +1225,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: _FaceOverlayPainter(
+                    painter: FaceOverlayPainter(
                       showSkeleton: showSkeleton && _showFace,
                       facePoints: _landmarkFace,
                       expression: _faceExpression,
                       fadeOpacity: _faceFadeController.value,
-                      repaint: _faceFadeController,
                     ),
                   ),
                 ),
@@ -922,6 +1271,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                       ),
                     ],
                   ),
+                ),
+              ),
+
+            // CLIP Notification Toast Overlay
+            if (_isCameraEnabled && _clipToastSpans != null)
+              Positioned(
+                top: 52,
+                left: 12,
+                right: 90,
+                child: FadeTransition(
+                  opacity: _clipToastFadeController,
+                  child: _buildClipToastWidget(),
                 ),
               ),
 
@@ -1746,122 +2107,5 @@ class _SortChip extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-// ======================================================== Face overlay
-
-class _FaceOverlayPainter extends CustomPainter {
-  final bool showSkeleton;
-  final List<Offset> facePoints;
-  final String expression;
-  final double fadeOpacity;
-  final bool mirror;
-
-  _FaceOverlayPainter({
-    required this.showSkeleton,
-    required this.facePoints,
-    required this.expression,
-    required this.fadeOpacity,
-    this.mirror = false,
-    required Listenable repaint,
-  }) : super(repaint: repaint);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!showSkeleton ||
-        facePoints.isEmpty ||
-        expression == "None" ||
-        expression.isEmpty ||
-        fadeOpacity <= 0.0) {
-      return;
-    }
-
-    Offset p(Offset o) =>
-        Offset((mirror ? 1.0 - o.dx : o.dx) * size.width, o.dy * size.height);
-
-    final mappedPoints = facePoints.map((pt) => p(pt)).toList();
-
-    double minX = double.infinity;
-    double maxX = double.negativeInfinity;
-    double minY = double.infinity;
-    double maxY = double.negativeInfinity;
-
-    for (final pt in mappedPoints) {
-      final px = pt.dx;
-      final py = pt.dy;
-
-      if (px < minX) minX = px;
-      if (px > maxX) maxX = px;
-      if (py < minY) minY = py;
-      if (py > maxY) maxY = py;
-    }
-
-    if (!minX.isFinite || !maxX.isFinite || !minY.isFinite || !maxY.isFinite) {
-      return;
-    }
-
-    // 1. Draw face dots
-    final dotPaint = Paint()
-      ..color = Colors.white.withOpacity(0.5)
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    for (final pt in mappedPoints) {
-      canvas.drawCircle(pt, 1.0, dotPaint);
-    }
-
-    // 2. Thin white box
-    final boxPaint = Paint()
-      ..color = Colors.white.withOpacity(fadeOpacity.clamp(0.0, 1.0))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    final rect = Rect.fromLTRB(minX, minY, maxX, maxY);
-    canvas.drawRect(rect, boxPaint);
-
-    // 3. Expression label tag at top-right
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: expression,
-        style: TextStyle(
-          color: Colors.black.withOpacity(fadeOpacity.clamp(0.0, 1.0)),
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-
-    const paddingH = 4.0;
-    const paddingV = 2.0;
-    final tagWidth = textPainter.width + (paddingH * 2);
-    final tagHeight = textPainter.height + (paddingV * 2);
-
-    double tagLeft = maxX - tagWidth;
-    if (tagLeft < 0) tagLeft = 0;
-    double tagTop = minY - tagHeight;
-    if (tagTop < 0) tagTop = minY;
-
-    final tagRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(tagLeft, tagTop, tagWidth, tagHeight),
-      const Radius.circular(3.0),
-    );
-
-    final tagBgPaint = Paint()
-      ..color = Colors.white.withOpacity(fadeOpacity.clamp(0.0, 1.0))
-      ..style = PaintingStyle.fill;
-
-    canvas.drawRRect(tagRect, tagBgPaint);
-    textPainter.paint(canvas, Offset(tagLeft + paddingH, tagTop + paddingV));
-  }
-
-  @override
-  bool shouldRepaint(covariant _FaceOverlayPainter oldDelegate) {
-    return oldDelegate.showSkeleton != showSkeleton ||
-        oldDelegate.facePoints != facePoints ||
-        oldDelegate.expression != expression ||
-        oldDelegate.fadeOpacity != fadeOpacity ||
-        oldDelegate.mirror != mirror;
   }
 }
