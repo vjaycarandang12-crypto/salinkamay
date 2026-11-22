@@ -1507,6 +1507,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   static Future<List<String>> _loadAllLabels() async {
+    try {
+      final dynamic res = await _nativeChannel.invokeMethod('getAllLabels');
+      if (res is List) {
+        final labels = res.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+        if (labels.isNotEmpty) return labels;
+      }
+    } catch (e) {
+      debugPrint("Error calling getAllLabels: $e");
+    }
     final results = <String>{};
     for (final path in ['assets/labels.txt', 'assets/clip_labels.txt']) {
       try {
@@ -1805,6 +1814,25 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 // ======================================================== Signs sheet widget
 
 enum _SortMode { az, za, newest }
+enum _LabelCategory { letter, number, word }
+
+_LabelCategory _getCategory(String raw) {
+  final display = displayLabel(raw).trim();
+  final numVal = int.tryParse(display) ?? int.tryParse(raw.trim());
+  if (numVal != null) {
+    return _LabelCategory.number;
+  }
+  if (display.length == 1) {
+    return _LabelCategory.letter;
+  }
+  return _LabelCategory.word;
+}
+
+class _SignGroupSection {
+  final String title;
+  final List<String> items;
+  _SignGroupSection(this.title, this.items);
+}
 
 class _SignsSheet extends StatefulWidget {
   final List<String> labels;
@@ -1836,7 +1864,7 @@ class _SignsSheetState extends State<_SignsSheet> {
   }
 
   List<String> get _filtered {
-    final base = _query.isEmpty
+    return _query.isEmpty
         ? List<String>.from(widget.labels)
         : widget.labels
               .where(
@@ -1845,36 +1873,94 @@ class _SignsSheetState extends State<_SignsSheet> {
                     l.toLowerCase().contains(_query),
               )
               .toList();
+  }
 
-    switch (_sort) {
-      case _SortMode.az:
-        base.sort(
-          (a, b) => displayLabel(
-            a,
-          ).toUpperCase().compareTo(displayLabel(b).toUpperCase()),
-        );
-        break;
-      case _SortMode.za:
-        base.sort(
-          (a, b) => displayLabel(
-            b,
-          ).toUpperCase().compareTo(displayLabel(a).toUpperCase()),
-        );
-        break;
-      case _SortMode.newest:
-        base.sort((a, b) {
-          final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
-          final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
-          return tb.compareTo(ta); // most recent first
-        });
-        break;
+  List<_SignGroupSection> _getGroupedSections(List<String> labels) {
+    final letters = <String>[];
+    final numbers = <String>[];
+    final words = <String>[];
+
+    for (final l in labels) {
+      switch (_getCategory(l)) {
+        case _LabelCategory.letter:
+          letters.add(l);
+          break;
+        case _LabelCategory.number:
+          numbers.add(l);
+          break;
+        case _LabelCategory.word:
+          words.add(l);
+          break;
+      }
     }
-    return base;
+
+    // Sort Letters
+    if (_sort == _SortMode.az) {
+      letters.sort((a, b) => displayLabel(a).toUpperCase().compareTo(displayLabel(b).toUpperCase()));
+    } else if (_sort == _SortMode.za) {
+      letters.sort((a, b) => displayLabel(b).toUpperCase().compareTo(displayLabel(a).toUpperCase()));
+    } else {
+      letters.sort((a, b) {
+        final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
+        final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
+        return tb.compareTo(ta);
+      });
+    }
+
+    // Sort Numbers (1-29, sorted by number, not text)
+    if (_sort == _SortMode.az) {
+      numbers.sort((a, b) {
+        final na = int.tryParse(displayLabel(a)) ?? int.tryParse(a) ?? 0;
+        final nb = int.tryParse(displayLabel(b)) ?? int.tryParse(b) ?? 0;
+        return na.compareTo(nb);
+      });
+    } else if (_sort == _SortMode.za) {
+      numbers.sort((a, b) {
+        final na = int.tryParse(displayLabel(a)) ?? int.tryParse(a) ?? 0;
+        final nb = int.tryParse(displayLabel(b)) ?? int.tryParse(b) ?? 0;
+        return nb.compareTo(na);
+      });
+    } else {
+      numbers.sort((a, b) {
+        final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
+        final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
+        return tb.compareTo(ta);
+      });
+    }
+
+    // Sort Words
+    if (_sort == _SortMode.az) {
+      words.sort((a, b) => displayLabel(a).toUpperCase().compareTo(displayLabel(b).toUpperCase()));
+    } else if (_sort == _SortMode.za) {
+      words.sort((a, b) => displayLabel(b).toUpperCase().compareTo(displayLabel(a).toUpperCase()));
+    } else {
+      words.sort((a, b) {
+        final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
+        final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
+        return tb.compareTo(ta);
+      });
+    }
+
+    final result = <_SignGroupSection>[];
+    if (letters.isNotEmpty) result.add(_SignGroupSection('Letters', letters));
+    if (numbers.isNotEmpty) result.add(_SignGroupSection('Numbers', numbers));
+    if (words.isNotEmpty) result.add(_SignGroupSection('Words', words));
+    return result;
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _filtered;
+    final filteredLabels = _filtered;
+    final sections = _getGroupedSections(filteredLabels);
+
+    final List<dynamic> listElements = [];
+    for (final sec in sections) {
+      listElements.add(sec.title);
+      for (final raw in sec.items) {
+        listElements.add({'raw': raw, 'display': displayLabel(raw)});
+      }
+    }
+
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
       minChildSize: 0.4,
@@ -1918,7 +2004,7 @@ class _SignsSheetState extends State<_SignsSheet> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'Total signs: ${items.length}',
+                        'Total signs: ${filteredLabels.length}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -2001,7 +2087,7 @@ class _SignsSheetState extends State<_SignsSheet> {
 
               // ── list ──
               Expanded(
-                child: items.isEmpty
+                child: listElements.isEmpty
                     ? const Center(
                         child: Text(
                           'No signs found',
@@ -2014,10 +2100,27 @@ class _SignsSheetState extends State<_SignsSheet> {
                           vertical: 6,
                           horizontal: 12,
                         ),
-                        itemCount: items.length,
+                        itemCount: listElements.length,
                         itemBuilder: (_, i) {
-                          final raw = items[i];
-                          final display = displayLabel(raw);
+                          final element = listElements[i];
+                          if (element is String) {
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                              child: Text(
+                                element,
+                                style: const TextStyle(
+                                  color: Color(0xFF3B82F6),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            );
+                          }
+
+                          final itemMap = element as Map;
+                          final raw = itemMap['raw'] as String;
+                          final display = itemMap['display'] as String;
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,

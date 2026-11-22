@@ -136,6 +136,11 @@ class MainActivity : FlutterActivity() {
     private val VIDEO_PICKER_REQUEST_CODE = 200
     private lateinit var countdownText: TextView
     private lateinit var recordHandChip: TextView
+    private lateinit var savedClipToastContainer: LinearLayout
+    private lateinit var savedClipToastTitleText: TextView
+    private lateinit var savedClipToastSubtitleText: TextView
+    private val savedClipToastHandler = Handler(Looper.getMainLooper())
+    private var savedClipToastRunnable: Runnable? = null
 
     private var selectedTimerSeconds = 0
     private var isCountingDown = false
@@ -570,7 +575,11 @@ class MainActivity : FlutterActivity() {
                             recordHandChip.text = "Saved: $count frames"
                         }
                     }
-                    Toast.makeText(this, "Saved clip: $label", Toast.LENGTH_SHORT).show()
+                    if (isTwoHandsMode) {
+                        showSaved2HNotification(label)
+                    } else {
+                        showSavedClipNotification(label)
+                    }
                 } catch (e: Exception) {
                     Log.e("MainActivity", "Failed to save clip CSV", e)
                 }
@@ -779,6 +788,21 @@ class MainActivity : FlutterActivity() {
                 }
                 "getTimer" -> {
                     result.success(selectedTimerSeconds)
+                }
+                "getAllLabels" -> {
+                    try {
+                        val staticLabels = assets.open("labels.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                            lines.map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                        }
+                        val clipLabelsAsset = assets.open("clip_labels.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                            lines.map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                        }
+                        val merged = (staticLabels + clipLabelsAsset).distinct()
+                        result.success(merged)
+                    } catch (e: Exception) {
+                        Log.e("MainActivity", "Error reading label assets: ${e.message}", e)
+                        result.error("LABEL_ERROR", e.message, null)
+                    }
                 }
                 else -> result.notImplemented()
             }
@@ -1013,6 +1037,117 @@ class MainActivity : FlutterActivity() {
             visibility = View.GONE
         }
         cameraContainer.addView(recordHandChip)
+
+        val dp14 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, resources.displayMetrics)
+        val dp16 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
+        val dp10 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10f, resources.displayMetrics).toInt()
+        val dp12 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
+        val dp24 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, resources.displayMetrics).toInt()
+
+        savedClipToastContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 130f, resources.displayMetrics).toInt()
+            }
+            setPadding(dp16, dp10, dp16, dp10)
+            background = GradientDrawable().apply {
+                setColor(0xEE16A34A.toInt())
+                cornerRadius = dp14
+            }
+            elevation = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8f, resources.displayMetrics)
+            visibility = View.GONE
+        }
+
+        val checkIcon = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp24, dp24).apply {
+                setMargins(0, 0, dp12, 0)
+            }
+            val resId = resources.getIdentifier("ic_check", "drawable", packageName)
+            if (resId != 0) setImageResource(resId)
+        }
+        savedClipToastContainer.addView(checkIcon)
+
+        val textLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        savedClipToastTitleText = TextView(this).apply {
+            text = "Saved: "
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        textLayout.addView(savedClipToastTitleText)
+
+        savedClipToastSubtitleText = TextView(this).apply {
+            text = "Total clips: 0"
+            setTextColor(0xEEFFFFFF.toInt())
+            textSize = 13f
+        }
+        textLayout.addView(savedClipToastSubtitleText)
+
+        savedClipToastContainer.addView(textLayout)
+        cameraContainer.addView(savedClipToastContainer)
+    }
+
+    private fun showSavedNotification(title: String, subtitle: String) {
+        runOnUiThread {
+            if (!::savedClipToastContainer.isInitialized) return@runOnUiThread
+
+            savedClipToastTitleText.text = title
+            savedClipToastSubtitleText.text = subtitle
+
+            savedClipToastRunnable?.let { savedClipToastHandler.removeCallbacks(it) }
+            savedClipToastContainer.visibility = View.VISIBLE
+
+            savedClipToastRunnable = Runnable {
+                savedClipToastContainer.visibility = View.GONE
+            }
+            savedClipToastHandler.postDelayed(savedClipToastRunnable!!, 2000L)
+        }
+    }
+
+    private fun showSavedClipNotification(label: String) {
+        val externalDir = getExternalFilesDir(null)
+        val totalClips = externalDir?.listFiles()?.count {
+            it.isFile && it.name.startsWith("${label}_clip_") && it.name.endsWith(".csv")
+        } ?: 0
+
+        showSavedNotification("Saved: $label", "Total clips: $totalClips")
+    }
+
+    private fun showSavedStaticNotification(label: String) {
+        val externalDir = getExternalFilesDir(null)
+        val staticTotal = externalDir?.listFiles()?.count {
+            it.isFile &&
+            it.name.startsWith("${label}_") &&
+            it.name.endsWith(".csv") &&
+            !it.name.contains("_clip_") &&
+            !it.name.contains("_face_")
+        } ?: 0
+
+        showSavedNotification("Saved: $label", "Static total: $staticTotal")
+    }
+
+    private fun showSaved2HNotification(label: String) {
+        val externalDir = getExternalFilesDir(null)
+        val twoHTotal = if (isClipMode) {
+            externalDir?.listFiles()?.count {
+                it.isFile && it.name.startsWith("${label}_clip_") && it.name.endsWith(".csv")
+            } ?: 0
+        } else {
+            externalDir?.listFiles()?.count {
+                it.isFile &&
+                it.name.startsWith("${label}_") &&
+                it.name.endsWith(".csv") &&
+                !it.name.contains("_clip_") &&
+                !it.name.contains("_face_")
+            } ?: 0
+        }
+
+        showSavedNotification("Saved: $label", "2H total: $twoHTotal")
     }
 
     private fun setupTranslationUI() {
@@ -1717,8 +1852,10 @@ class MainActivity : FlutterActivity() {
             FileOutputStream(file).use { output ->
                 frames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
-            runOnUiThread {
-                Toast.makeText(this, "Saved: $label (30 frames)", Toast.LENGTH_SHORT).show()
+            if (isTwoHandsMode) {
+                showSaved2HNotification(label)
+            } else {
+                showSavedStaticNotification(label)
             }
         } catch (e: Exception) {
             Log.e("MainActivity", "Failed to save static CSV batch", e)
@@ -1741,7 +1878,13 @@ class MainActivity : FlutterActivity() {
                 FileOutputStream(file).use { output ->
                     recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                 }
-                Toast.makeText(this, "Saved: $label (${recordedFrames.size} frames)", Toast.LENGTH_SHORT).show()
+                if (isTwoHandsMode) {
+                    showSaved2HNotification(label)
+                } else if (isClipMode) {
+                    showSavedClipNotification(label)
+                } else {
+                    showSavedStaticNotification(label)
+                }
             } catch (e: Exception) {
                 Log.e("MainActivity", "Failed to save CSV", e)
             } finally {
