@@ -81,6 +81,16 @@ private const val SETTLE_MS = 400L
 private const val STILL_HOLD_MS = 250L
 
 class MainActivity : FlutterActivity() {
+    private var detectMode = "both" // "both", "static", or "motion"
+    private var lastStaticLogTime = 0L
+
+    private fun logStaticMode(label: String, conf: Float, sent: Boolean, reason: String = "OK") {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastStaticLogTime >= 1000L) {
+            lastStaticLogTime = now
+            Log.i("MainActivity", "STATIC mode: label=$label conf=${(conf * 100).toInt()}% sent=$sent reason=$reason")
+        }
+    }
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
     private val segmentStaticLetters = mutableListOf<String>()
@@ -305,7 +315,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
-            val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && (isRecording || isVideoImportActive)))
+            val isSegmentDetectionActive = detectMode != "static" && (currentMode == "translate" || (currentMode == "record" && isClipMode && (isRecording || isVideoImportActive)))
             var movementValue = 0f
             val now = SystemClock.elapsedRealtime()
 
@@ -417,11 +427,21 @@ class MainActivity : FlutterActivity() {
                     var predictedLetter: String? = null
                     var predictedConfidence: Float? = null
 
-                    if (isMotionActive) {
-                        Log.d("MainActivity", "Static blocked: movement=$movementValue, STILL_THRESHOLD=$STILL_THRESHOLD, reason=Motion segment active or in settle time (${now - motionSegmentEndTime}ms < ${SETTLE_MS}ms)")
-                    } else if (!isStillFor250ms) {
-                        val stillDuration = if (stillStartTime == 0L) 0L else (now - stillStartTime)
-                        Log.d("MainActivity", "Static blocked: movement=$movementValue, STILL_THRESHOLD=$STILL_THRESHOLD, reason=Movement $movementValue >= STILL_THRESHOLD or still time ${stillDuration}ms < ${STILL_HOLD_MS}ms")
+                    if (detectMode == "static") {
+                        try {
+                            signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
+                                if (confidence >= CONFIDENCE_THRESHOLD) {
+                                    predictedLetter = letter
+                                    predictedConfidence = confidence
+                                }
+                                logStaticMode(letter, confidence, predictedLetter != null)
+                            } ?: logStaticMode("-", 0f, false, reason = "Classifier returned null")
+                        } catch (e: Exception) {
+                            Log.e("MainActivity", "Error during static classification", e)
+                            logStaticMode("-", 0f, false, reason = "Exception: ${e.message}")
+                        }
+                    } else if (detectMode == "motion") {
+                        // Skip static classification in motionOnly mode
                     } else {
                         try {
                             signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
@@ -446,6 +466,9 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 } else {
+                    if (detectMode == "static") {
+                        logStaticMode("-", 0f, false, reason = "No hand detected")
+                    }
                     runOnUiThread {
                         val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
                         predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to false, "landmarks" to emptyList<List<Float>>(), "expression" to currentExpression, "face" to facePoints))
@@ -560,6 +583,12 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun finishSegment(idleFramesToTrim: Int) {
+        if (detectMode == "static") {
+            isSegmentCollecting = false
+            activeSegment.clear()
+            segmentStaticLetters.clear()
+            return
+        }
         isSegmentCollecting = false
         val trimCount = minOf(idleFramesToTrim, activeSegment.size)
         val trimmedSegment = if (trimCount > 0) {
@@ -818,6 +847,21 @@ class MainActivity : FlutterActivity() {
                 "setTimer" -> {
                     val seconds = call.argument<Int>("seconds") ?: 0
                     updateTimerSeconds(seconds)
+                    result.success(null)
+                }
+                "setDetectMode" -> {
+                    val mode = call.argument<String>("mode") ?: "both"
+                    detectMode = mode
+                    Log.d("MainActivity", "setDetectMode received: $detectMode")
+                    rollingBuffer.clear()
+                    rollingBuffer30.clear()
+                    rollingBuffer30WristX.clear()
+                    activeSegment.clear()
+                    segmentStaticLetters.clear()
+                    isSegmentCollecting = false
+                    idleFrameCounter = 0
+                    missedFrameCounter = 0
+                    prevHandFrame = null
                     result.success(null)
                 }
                 "getTimer" -> {

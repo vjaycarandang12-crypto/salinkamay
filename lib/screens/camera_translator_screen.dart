@@ -88,6 +88,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   late final AnimationController _clipToastFadeController;
   List<TextSpan>? _clipToastSpans;
   bool _clipToastIsAccepted = false;
+  bool _clipToastIsModeToast = false;
+
+  // Detection Mode state
+  String _detectMode = 'both'; // 'both', 'static', 'motion'
 
   // Text-to-speech
   late final FlutterTts _tts;
@@ -105,7 +109,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       duration: const Duration(milliseconds: 200),
     );
     _initTts();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final savedMode = prefs.getString('detect_mode') ?? 'both';
+      await _setDetectMode(savedMode, saveToPrefs: false, showToast: false);
       _syncNativeCamera().then((_) {
         if (_isNativeCameraActive) {
           _startListeningToPredictions();
@@ -468,10 +475,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   void _handlePrediction(String? letter, double? confidence) {
     if (_isAmbiguousPopupOpen) return;
-
-    final inCooldown =
-        _signCooldownUntil != null &&
-        DateTime.now().isBefore(_signCooldownUntil!);
+    if (_detectMode == 'motion') {
+      final holding =
+          _motionHoldUntil != null && DateTime.now().isBefore(_motionHoldUntil!);
+      if (!holding && mounted) {
+        setState(() {
+          _detectedLetter = null;
+          _detectedConfidence = null;
+        });
+      }
+      _resetHoldLock();
+      return;
+    }
 
     final valid =
         letter != null &&
@@ -480,8 +495,14 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         confidence >= MIN_CONFIDENCE;
 
     if (!mounted) return;
-    final holding =
-        _motionHoldUntil != null && DateTime.now().isBefore(_motionHoldUntil!);
+
+    final isStaticMode = _detectMode == 'static';
+    final holding = !isStaticMode &&
+        _motionHoldUntil != null &&
+        DateTime.now().isBefore(_motionHoldUntil!);
+    final inCooldown = !isStaticMode &&
+        _signCooldownUntil != null &&
+        DateTime.now().isBefore(_signCooldownUntil!);
 
     setState(() {
       if (!valid) {
@@ -565,6 +586,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   void _handleMotionLetter(String m, double? confidence) {
+    if (_detectMode == 'static') return;
     List<String> startLetters;
     final lowerM = m.toLowerCase();
     if (lowerM == 'j') {
@@ -1131,6 +1153,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     setState(() {
       _clipToastSpans = spans;
       _clipToastIsAccepted = isAccepted;
+      _clipToastIsModeToast = false;
     });
 
     _clipToastFadeController.forward(from: 0.0);
@@ -1145,13 +1168,17 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   Widget _buildClipToastWidget() {
     if (_clipToastSpans == null) return const SizedBox.shrink();
 
-    final bgColor = _clipToastIsAccepted
-        ? const Color(0xFF16A34A)
-        : const Color(0xFFEA580C);
+    final bgColor = _clipToastIsModeToast
+        ? const Color(0xFF2563EB)
+        : _clipToastIsAccepted
+            ? const Color(0xFF16A34A)
+            : const Color(0xFFEA580C);
 
-    final icon = _clipToastIsAccepted
-        ? Icons.check_circle_rounded
-        : Icons.warning_amber_rounded;
+    final icon = _clipToastIsModeToast
+        ? Icons.tune_rounded
+        : _clipToastIsAccepted
+            ? Icons.check_circle_rounded
+            : Icons.warning_amber_rounded;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1311,6 +1338,208 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
   }
 
+  void _cycleDetectMode() {
+    String nextMode = 'both';
+    if (_detectMode == 'both') {
+      nextMode = 'static';
+    } else if (_detectMode == 'static') {
+      nextMode = 'motion';
+    } else {
+      nextMode = 'both';
+    }
+    _setDetectMode(nextMode);
+  }
+
+  Future<void> _setDetectMode(
+    String mode, {
+    bool saveToPrefs = true,
+    bool showToast = true,
+  }) async {
+    if (_isAmbiguousPopupOpen && mounted) {
+      try {
+        Navigator.of(context, rootNavigator: true).pop();
+      } catch (_) {}
+      _isAmbiguousPopupOpen = false;
+    }
+
+    setState(() {
+      _detectMode = mode;
+      _resetHoldLock();
+      _detectedLetter = null;
+      _detectedConfidence = null;
+    });
+
+    if (saveToPrefs) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('detect_mode', mode);
+      } catch (_) {}
+    }
+
+    try {
+      await _nativeChannel.invokeMethod('setDetectMode', {'mode': mode});
+    } catch (e) {
+      debugPrint("Failed to set detect mode: $e");
+    }
+
+    if (showToast) {
+      _showModeToast(mode);
+    }
+  }
+
+  void _showModeToast(String mode) {
+    _clipToastTimer?.cancel();
+
+    String enLine = '';
+    String tlLine = '';
+
+    if (mode == 'both') {
+      enLine = 'Mode: Static + Motion';
+      tlLine = 'Static at Motion: nakikilala ang hand shape at mga sign na may galaw';
+    } else if (mode == 'static') {
+      enLine = 'Mode: Static only';
+      tlLine = 'Static lang: hand shape lang ang nakikilala';
+    } else {
+      enLine = 'Mode: Motion only';
+      tlLine = 'Motion lang: mga sign na may galaw lang ang nakikilala';
+    }
+
+    final spans = <TextSpan>[
+      TextSpan(
+        text: '$enLine\n',
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+          fontSize: 14,
+        ),
+      ),
+      TextSpan(
+        text: tlLine,
+        style: TextStyle(
+          color: Colors.white.withOpacity(0.85),
+          fontSize: 12,
+        ),
+      ),
+    ];
+
+    setState(() {
+      _clipToastSpans = spans;
+      _clipToastIsModeToast = true;
+      _clipToastIsAccepted = true;
+    });
+
+    _clipToastFadeController.forward(from: 0.0);
+
+    _clipToastTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) {
+        _clipToastFadeController.reverse();
+      }
+    });
+  }
+
+  void _showDetectModeSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  'Detection Mode / Paraan ng Pagkilala',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildModeTile(
+                sheetContext: sheetContext,
+                mode: 'both',
+                title: 'Static + Motion / Static at Motion',
+                description:
+                    'Detects hand shapes and moving signs / Nakikilala ang hand shape at mga sign na may galaw',
+              ),
+              _buildModeTile(
+                sheetContext: sheetContext,
+                mode: 'static',
+                title: 'Static only / Static lang',
+                description:
+                    'Detects hand shapes only / Hand shape lang ang nakikilala',
+              ),
+              _buildModeTile(
+                sheetContext: sheetContext,
+                mode: 'motion',
+                title: 'Motion only / Motion lang',
+                description:
+                    'Detects moving signs only / Mga sign na may galaw lang ang nakikilala',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildModeTile({
+    required BuildContext sheetContext,
+    required String mode,
+    required String title,
+    required String description,
+  }) {
+    final isSelected = _detectMode == mode;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: isSelected ? const Color(0xFF3B82F6) : Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          description,
+          style: const TextStyle(
+            color: Colors.white60,
+            fontSize: 12,
+          ),
+        ),
+      ),
+      trailing: isSelected
+          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF3B82F6))
+          : const Icon(Icons.radio_button_unchecked_rounded,
+              color: Colors.white38),
+      onTap: () {
+        Navigator.pop(sheetContext);
+        _setDetectMode(mode);
+      },
+    );
+  }
+
   Widget _buildControlButtonsColumn() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1340,12 +1569,32 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           enabled: true,
           onTap: _toggleCameraPower,
         ),
+        const SizedBox(height: 12),
+        _buildControlButton(
+          child: Text(
+            _detectMode == 'both'
+                ? 'S/M'
+                : _detectMode == 'static'
+                    ? 'S'
+                    : 'M',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+          isActive: true,
+          enabled: _isCameraEnabled,
+          onTap: _cycleDetectMode,
+          onLongPress: _showDetectModeSheet,
+        ),
       ],
     );
   }
 
   Widget _buildControlButton({
-    required IconData icon,
+    IconData? icon,
+    Widget? child,
     required bool isActive,
     required bool enabled,
     required VoidCallback onTap,
@@ -1364,10 +1613,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               ? const Color(0xFF2B6BFF)
               : const Color(0x66000000),
         ),
-        child: Icon(
-          icon,
-          color: enabled ? Colors.white : Colors.white38,
-          size: 20,
+        child: Center(
+          child: child ??
+              Icon(
+                icon,
+                color: enabled ? Colors.white : Colors.white38,
+                size: 20,
+              ),
         ),
       ),
     );
