@@ -13,7 +13,7 @@ const double MIN_CONFIDENCE = 0.80; // ignore predictions below this
 const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
 const int MOTION_REPLACE_WINDOW_MS = 2000;
 const int MOTION_DISPLAY_MS = 1000;
-const int signCooldownMs = 800;
+const int signCooldownMs = 1000;
 
 const ambiguousGroups = [
   ['V', '2'],

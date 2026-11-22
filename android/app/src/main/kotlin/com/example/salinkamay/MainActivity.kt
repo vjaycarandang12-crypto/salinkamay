@@ -74,13 +74,11 @@ private const val IDLE_FRAME_LIMIT = 10
 private const val MIN_SEGMENT_FRAMES = 5
 private const val MIN_CLIP_FRAMES = 9
 private const val MIN_CLIP_TRAVEL = 0.4f
-private const val MOTION_COOLDOWN_MS = 1000L
 
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
     private val segmentStaticLetters = mutableListOf<String>()
-    private var motionCooldownUntil = 0L
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
 
@@ -386,11 +384,6 @@ class MainActivity : FlutterActivity() {
                 }
 
                 if (handDetected) {
-                    val now = SystemClock.elapsedRealtime()
-                    val isCooldown = now < motionCooldownUntil
-                    if (isCooldown) {
-                        Log.i("CLIP", "cooldown skip")
-                    }
                     var predictedLetter: String? = null
                     var predictedConfidence: Float? = null
 
@@ -409,7 +402,7 @@ class MainActivity : FlutterActivity() {
 
                     runOnUiThread {
                         val currentExpression = faceExpressionHelper?.currentLabel ?: "None"
-                        if (isCooldown || predictedLetter == null || predictedConfidence == null) {
+                        if (predictedLetter == null || predictedConfidence == null) {
                             predictionSink?.success(mapOf("letter" to "-", "confidence" to null, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
                         } else {
                             predictionSink?.success(mapOf("letter" to predictedLetter, "confidence" to predictedConfidence, "detected" to true, "landmarks" to handPointsList, "expression" to currentExpression, "face" to facePoints))
@@ -635,10 +628,6 @@ class MainActivity : FlutterActivity() {
                     val hasExpectedStart = if (expected.isEmpty()) true else startLetters.any { it in expected }
                     val minConfidence = if (expected.isEmpty()) 0.75f else 0.80f
                     val accepted = maxProb >= minConfidence && hasExpectedStart && frameCount >= MIN_CLIP_FRAMES && wristTravel >= MIN_CLIP_TRAVEL
-
-                    if (accepted) {
-                        motionCooldownUntil = SystemClock.elapsedRealtime() + MOTION_COOLDOWN_MS
-                    }
 
                     Log.i("CLIP", "Top=$topLabel prob=$topProbStr startLetters=$startLetters accepted=$accepted frames=$frameCount travel=$travelStr")
                     val rejectReason = when {
