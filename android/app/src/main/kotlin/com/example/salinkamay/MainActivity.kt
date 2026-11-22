@@ -68,17 +68,26 @@ private const val CONFIDENCE_THRESHOLD = 0.80f
 private const val CLIP_FRAMES = 200
 private const val ROLLING_BUFFER_SIZE = 120
 private const val RESAMPLED_FRAMES_COUNT = 60
-private const val MOVEMENT_THRESHOLD = 0.02f
-private const val WRIST_MOVEMENT_THRESHOLD = 0.01f
 private const val IDLE_FRAME_LIMIT = 10
 private const val MIN_SEGMENT_FRAMES = 5
 private const val MIN_CLIP_FRAMES = 9
 private const val MIN_CLIP_TRAVEL = 0.4f
 
+// Motion vs Static Detection Constants
+private const val STILL_THRESHOLD = 0.016f
+private const val MOTION_START_SPEED = 0.032f
+private const val PAUSE_GRACE_MS = 600L
+private const val SETTLE_MS = 400L
+private const val STILL_HOLD_MS = 250L
+
 class MainActivity : FlutterActivity() {
     private var detector: HandLandmarkDetector? = null
     private var signClassifier: SignClassifier? = null
     private val segmentStaticLetters = mutableListOf<String>()
+    private var lastMotionTime = 0L
+    private var stillStartTime = 0L
+    private var motionSegmentEndTime = 0L
+    private val recentMovements = ArrayDeque<Float>()
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
 
@@ -297,6 +306,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
             val isSegmentDetectionActive = (currentMode == "translate" || (currentMode == "record" && isClipMode && (isRecording || isVideoImportActive)))
+            var movementValue = 0f
+            val now = SystemClock.elapsedRealtime()
+
             if (isSegmentDetectionActive) {
                 val frameData = normalizeHandLandmarks(landmarks, handednesses)
 
@@ -311,13 +323,31 @@ class MainActivity : FlutterActivity() {
                 // 2. Start/stop dynamic segment movement detection
                 if (handDetected) {
                     missedFrameCounter = 0
-                    val isMoving = if (prevHandFrame != null) calculateHandMovement(prevHandFrame!!, frameData) else false
+                    val instantMovement = if (prevHandFrame != null) calculateHandMovementValue(prevHandFrame!!, frameData) else 0f
                     prevHandFrame = frameData
 
+                    recentMovements.addLast(instantMovement)
+                    if (recentMovements.size > 5) {
+                        recentMovements.removeFirst()
+                    }
+                    movementValue = recentMovements.average().toFloat()
+
+                    if (movementValue >= MOTION_START_SPEED) {
+                        lastMotionTime = now
+                    }
+
+                    if (movementValue < STILL_THRESHOLD) {
+                        if (stillStartTime == 0L) {
+                            stillStartTime = now
+                        }
+                    } else {
+                        stillStartTime = 0L
+                    }
+
                     if (!isSegmentCollecting) {
-                        if (isMoving) {
+                        if (movementValue >= MOTION_START_SPEED) {
                             isSegmentCollecting = true
-                            idleFrameCounter = 0
+                            lastMotionTime = now
                             activeSegment.clear()
                             segmentStaticLetters.clear()
                             val preRollCount = minOf(5, rollingBuffer.size)
@@ -328,17 +358,14 @@ class MainActivity : FlutterActivity() {
                         }
                     } else {
                         activeSegment.add(frameData)
-                        if (!isMoving) {
-                            idleFrameCounter++
-                            if (idleFrameCounter >= IDLE_FRAME_LIMIT) {
-                                finishSegment(idleFramesToTrim = idleFrameCounter)
-                            }
-                        } else {
-                            idleFrameCounter = 0
+                        if (now - lastMotionTime >= PAUSE_GRACE_MS) {
+                            finishSegment(idleFramesToTrim = 0)
                         }
                     }
                 } else {
                     prevHandFrame = null
+                    stillStartTime = 0L
+                    recentMovements.clear()
                     if (isSegmentCollecting) {
                         missedFrameCounter++
                         if (missedFrameCounter >= 4) {
@@ -383,21 +410,31 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                val isMotionActive = isSegmentCollecting || (motionSegmentEndTime != 0L && (now - motionSegmentEndTime < SETTLE_MS))
+                val isStillFor250ms = stillStartTime != 0L && (now - stillStartTime >= STILL_HOLD_MS)
+
                 if (handDetected) {
                     var predictedLetter: String? = null
                     var predictedConfidence: Float? = null
 
-                    try {
-                        signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
-                            if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
-                            if (confidence >= CONFIDENCE_THRESHOLD) {
-                                predictedLetter = letter
-                                predictedConfidence = confidence
-                                Log.d("MainActivity", "Predicted: $letter ($confidence)")
+                    if (isMotionActive) {
+                        Log.d("MainActivity", "Static blocked: movement=$movementValue, STILL_THRESHOLD=$STILL_THRESHOLD, reason=Motion segment active or in settle time (${now - motionSegmentEndTime}ms < ${SETTLE_MS}ms)")
+                    } else if (!isStillFor250ms) {
+                        val stillDuration = if (stillStartTime == 0L) 0L else (now - stillStartTime)
+                        Log.d("MainActivity", "Static blocked: movement=$movementValue, STILL_THRESHOLD=$STILL_THRESHOLD, reason=Movement $movementValue >= STILL_THRESHOLD or still time ${stillDuration}ms < ${STILL_HOLD_MS}ms")
+                    } else {
+                        try {
+                            signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
+                                if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
+                                if (confidence >= CONFIDENCE_THRESHOLD) {
+                                    predictedLetter = letter
+                                    predictedConfidence = confidence
+                                    Log.d("MainActivity", "Predicted: $letter ($confidence)")
+                                }
                             }
+                        } catch (e: Exception) {
+                            Log.e("MainActivity", "Error during classification", e)
                         }
-                    } catch (e: Exception) {
-                        Log.e("MainActivity", "Error during classification", e)
                     }
 
                     runOnUiThread {
@@ -481,46 +518,45 @@ class MainActivity : FlutterActivity() {
         return frameData
     }
 
-    private fun calculateHandMovement(prev: FloatArray, curr: FloatArray): Boolean {
-        var totalLandmarkDist = 0f
-        var landmarkCount = 0
-        for (i in 0 until 84 step 2) {
-            val dx = curr[i] - prev[i]
-            val dy = curr[i + 1] - prev[i + 1]
-            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            totalLandmarkDist += dist
-            landmarkCount++
-        }
-        val avgLandmarkMovement = if (landmarkCount > 0) totalLandmarkDist / landmarkCount else 0f
+    private fun calculateHandMovementValue(prev: FloatArray, curr: FloatArray): Float {
+        var totalDist = 0f
+        var count = 0
 
-        var maxWristDisplacement = 0f
-
-        val leftPrevPresent = prev[84] != 0f || prev[85] != 0f
-        val leftCurrPresent = curr[84] != 0f || curr[85] != 0f
+        val leftPrevPresent = prev.sliceArray(0..41).any { it != 0f }
+        val leftCurrPresent = curr.sliceArray(0..41).any { it != 0f }
         if (leftPrevPresent && leftCurrPresent) {
-            val dx = curr[84] - prev[84]
-            val dy = curr[85] - prev[85]
-            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            if (dist > maxWristDisplacement) {
-                maxWristDisplacement = dist
+            for (j in 0 until 21) {
+                val dx = curr[j * 2] - prev[j * 2]
+                val dy = curr[j * 2 + 1] - prev[j * 2 + 1]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
+            }
+            if ((prev[84] != 0f || prev[85] != 0f) && (curr[84] != 0f || curr[85] != 0f)) {
+                val dx = curr[84] - prev[84]
+                val dy = curr[85] - prev[85]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
             }
         }
 
-        val rightPrevPresent = prev[86] != 0f || prev[87] != 0f
-        val rightCurrPresent = curr[86] != 0f || curr[87] != 0f
+        val rightPrevPresent = prev.sliceArray(42..83).any { it != 0f }
+        val rightCurrPresent = curr.sliceArray(42..83).any { it != 0f }
         if (rightPrevPresent && rightCurrPresent) {
-            val dx = curr[86] - prev[86]
-            val dy = curr[87] - prev[87]
-            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            if (dist > maxWristDisplacement) {
-                maxWristDisplacement = dist
+            for (j in 0 until 21) {
+                val dx = curr[42 + j * 2] - prev[42 + j * 2]
+                val dy = curr[42 + j * 2 + 1] - prev[42 + j * 2 + 1]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
+            }
+            if ((prev[86] != 0f || prev[87] != 0f) && (curr[86] != 0f || curr[87] != 0f)) {
+                val dx = curr[86] - prev[86]
+                val dy = curr[87] - prev[87]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
             }
         }
 
-        val landmarkExceeded = avgLandmarkMovement > MOVEMENT_THRESHOLD
-        val wristExceeded = maxWristDisplacement > WRIST_MOVEMENT_THRESHOLD
-
-        return landmarkExceeded || wristExceeded
+        return if (count > 0) totalDist / count else 0f
     }
 
     private fun finishSegment(idleFramesToTrim: Int) {
@@ -537,6 +573,8 @@ class MainActivity : FlutterActivity() {
 
         val originalLength = trimmedSegment.size
         if (originalLength < MIN_SEGMENT_FRAMES) {
+            motionSegmentEndTime = SystemClock.elapsedRealtime()
+            Log.i("CLIP", "Motion blocked: segment too short ($originalLength frames < $MIN_SEGMENT_FRAMES)")
             return
         }
 
@@ -629,6 +667,13 @@ class MainActivity : FlutterActivity() {
                     val minConfidence = if (expected.isEmpty()) 0.75f else 0.80f
                     val accepted = maxProb >= minConfidence && hasExpectedStart && frameCount >= MIN_CLIP_FRAMES && wristTravel >= MIN_CLIP_TRAVEL
 
+                    if (accepted) {
+                        motionSegmentEndTime = SystemClock.elapsedRealtime()
+                        segmentStaticLetters.clear()
+                    } else {
+                        motionSegmentEndTime = SystemClock.elapsedRealtime()
+                    }
+
                     Log.i("CLIP", "Top=$topLabel prob=$topProbStr startLetters=$startLetters accepted=$accepted frames=$frameCount travel=$travelStr")
                     val rejectReason = when {
                         maxProb < minConfidence -> "Low conf (${(maxProb * 100).toInt()}%)"
@@ -638,7 +683,7 @@ class MainActivity : FlutterActivity() {
                         else -> "Filtered"
                     }
                     if (!accepted) {
-                        Log.i("CLIP", "Rejected reason: $rejectReason")
+                        Log.i("CLIP", "Motion blocked ($topLabel): confidence=$topProbStr, travel=$travelStr, frames=$frameCount, reason=$rejectReason")
                     }
 
                     runOnUiThread {
