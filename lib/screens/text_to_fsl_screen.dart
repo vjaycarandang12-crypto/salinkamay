@@ -5,6 +5,8 @@ import 'package:video_player/video_player.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
+import 'package:salinkamay/widgets/signs_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TextToFslScreen extends StatefulWidget {
   const TextToFslScreen({super.key});
@@ -192,6 +194,48 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     }
   }
 
+  static Future<List<String>> _loadVideoLabels() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final allAssets = manifest.listAssets();
+
+      final videoFiles = allAssets.where((path) =>
+        path.startsWith('assets/videos/') &&
+        (path.endsWith('.mp4') || path.endsWith('.mov') || path.endsWith('.avi') || path.endsWith('.webm'))
+      ).toList();
+
+      final labels = <String>[];
+      for (final path in videoFiles) {
+        final filename = path.split('/').last;
+        final dotIdx = filename.lastIndexOf('.');
+        final name = (dotIdx != -1) ? filename.substring(0, dotIdx) : filename;
+        if (name.isNotEmpty) {
+          labels.add(name);
+        }
+      }
+      return labels;
+    } catch (e) {
+      debugPrint("Error loading video asset manifest: $e");
+      return [];
+    }
+  }
+
+  Future<void> _showSignsSheet(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    final videoLabels = await _loadVideoLabels();
+    if (!context.mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SignsSheet(
+        labels: videoLabels,
+        prefs: prefs,
+        manifestOrderLabels: videoLabels,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -208,6 +252,16 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             Navigator.pushReplacementNamed(context, '/home');
           }
         },
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+            onPressed: () => _showSignsSheet(context),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
