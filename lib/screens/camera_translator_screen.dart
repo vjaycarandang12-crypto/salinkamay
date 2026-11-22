@@ -1057,7 +1057,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
     final lowerReason = (reason ?? '').toLowerCase();
 
-    if (lowerReason.contains("low conf") || lowerReason.contains("low confidence")) {
+    if (lowerReason.contains("low conf") ||
+        lowerReason.contains("low confidence")) {
       return [
         const TextSpan(text: "Not sure: "),
         TextSpan(
@@ -1067,9 +1068,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         TextSpan(text: " ($confPercent%). Try again, signing slowly."),
       ];
     } else if (lowerReason.contains("too short")) {
-      return [
-        const TextSpan(text: "Sign too short. Sign it a little slower."),
-      ];
+      return [const TextSpan(text: "Sign too short. Sign it a little slower.")];
     } else if (lowerReason.contains("too slow") ||
         lowerReason.contains("insufficient wrist travel") ||
         lowerReason.contains("too still") ||
@@ -1511,7 +1510,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     try {
       final dynamic res = await _nativeChannel.invokeMethod('getAllLabels');
       if (res is List) {
-        final labels = res.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+        final labels = res
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
         if (labels.isNotEmpty) return labels;
       }
     } catch (e) {
