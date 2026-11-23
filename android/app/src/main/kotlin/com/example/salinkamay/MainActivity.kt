@@ -691,7 +691,7 @@ class MainActivity : FlutterActivity() {
                     Log.i("CLIP", "Prediction: $topLabel ($topProbStr) probs=$probsStr")
                     val frameCount = trimmedSegment.size
                     val startLetters = segmentStaticLetters.take(10).toList()
-                    val expected = when (topLabel) { "J" -> listOf("I"); "Z" -> listOf("V"); "ñ" -> listOf("N"); else -> emptyList() }
+                    val expected = emptyList<String>()
 
                     var wristTravel = 0f
                     for (k in 0 until trimmedSegment.size - 1) {
