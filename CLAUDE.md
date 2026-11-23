@@ -19,8 +19,6 @@ flutter test                       # only test/widget_test.dart (default templat
 flutter test test/widget_test.dart --plain-name "<test name>"
 ```
 
-Note: `flutter_lints` is mis-indented in `pubspec.yaml` (it sits under the `flutter_launcher_icons:` block, not `dev_dependencies:`), so the `include: package:flutter_lints/flutter.yaml` in `analysis_options.yaml` doesn't resolve until that's fixed.
-
 Python training scripts (repo root; need tensorflow, numpy, pandas, scikit-learn, scipy). Several hard-code `C:\Salinkamay2Copy\...` paths; others use paths relative to the repo root, so run them from there.
 
 Retrain and deploy, in this order (one command per line; Windows PowerShell 5.1 has no `&&`):
