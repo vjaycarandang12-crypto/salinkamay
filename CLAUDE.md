@@ -27,16 +27,15 @@ Retrain and deploy, in this order (one command per line; Windows PowerShell 5.1 
 # 1. Static model -> static_model.tflite + labels.txt
 python train_static.py
 
-# 2. Clip pipeline -> clips.npz -> clip_model.keras -> clip_model.tflite + clip_labels.txt
-python prep_clips.py
-python train_clip_nn.py
-python export_clip.py
+# 2. Clip model: DO NOT run prep_clips.py, train_clip_nn.py or export_clip.py until the
+#    label mismatch is fixed. The deployed clip_model.tflite (28 labels) came from
+#    train_clip.py; those three scripts produce a model whose labels don't match it.
 
 # 3. Copy models + labels to where the native code loads them
 Copy-Item static_model.tflite, labels.txt, clip_model.tflite, clip_labels.txt android/app/src/main/assets/ -Force
 ```
 
-**Warning:** `export_clip.py` hard-codes the clip label list (`["INGATKA", "J", "SALAMAT", "TAPOSNA", "Z", "ñ"]`) instead of reading it from `clips.npz`. `train_clip_nn.py` assigns output indices from `sorted(set(y))`, so the hard-coded list must equal that sorted list exactly, and `clip_labels.txt` must match it as well. If you add, remove or rename a clip label, update `export_clip.py` first. Otherwise predictions come out with the wrong labels and nothing reports an error.
+**Warning:** `export_clip.py` hard-codes the clip label list (`["INGATKA", "J", "SALAMAT", "TAPOSNA", "Z", "ñ"]`) instead of reading it from `clips.npz`, and that list currently doesn't match. `train_clip_nn.py` assigns output indices from `sorted(set(y))` over the 37 labels that `prep_clips.py` produces, so the 6-label list written to `clip_labels.txt` won't line up with the model's outputs. Predictions would come out with the wrong labels and nothing would report an error.
 
 ## Rules
 
@@ -82,7 +81,7 @@ Handedness and x-sign are flipped for the front camera; rotation is applied to w
 
 - The app records CSVs to the app's external files dir: `<LABEL>_<timestamp>.csv` (static, rows × 88) and `<LABEL>_clip_<timestamp>.csv` (60 × 88). These are copied into `dataset/` for training.
 - Static: `train_static.py` reads non-clip CSVs in `dataset/` (first 84 cols) → writes `static_model.tflite` + `labels.txt` at repo root.
-- Clip: `prep_clips.py` (resample + mirror augmentation) → `clips.npz` → `train_clip_nn.py` → `clip_model.keras` → `export_clip.py` → `clip_model.tflite` + `clip_labels.txt` (labels are hard-coded in `export_clip.py`). `train_clip_model.py` / `train_clip.py` are alternate all-in-one variants; `train_clip_model.py` enforces an `ALLOWED` label set.
+- Clip: the app's `clip_model.tflite` (28 labels) came from `train_clip.py`, which reads `*_clip_*.csv` in `dataset/`, skips labels 1–9, uppercases labels, and writes `clip_model.tflite` + `clip_labels.txt` at repo root. The other chain, `prep_clips.py` (resample + mirror augmentation) → `clips.npz` → `train_clip_nn.py` → `clip_model.keras` → `export_clip.py`, is currently inconsistent: `prep_clips.py` keeps all 37 clip labels, but `export_clip.py` writes only 6 hard-coded labels. `train_clip_model.py` is another all-in-one variant that enforces an `ALLOWED` label set.
 - `check_clips.py`, `evaluate*.py`, `compare.py`, `count.py` are diagnostics. `training/` holds an older letter-model pipeline (`letter_model.tflite`, `label_map.json`).
 
 **Deploying a model:** the native code loads from `android/app/src/main/assets/` (not `assets/models/`). After training, copy the `.tflite` and its label file there; label order must match the model's output indices. `assets/models/` is the Flutter asset bundle and is not what `MainActivity`/`SignClassifier` read.
