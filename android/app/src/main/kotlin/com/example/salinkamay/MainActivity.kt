@@ -82,7 +82,6 @@ private const val STILL_HOLD_MS = 250L
 
 // Collector CLIP Recording Constants
 private const val COLLECTOR_MAX_FRAMES = 60
-private const val HANDFACE_FEATURES = 36
 private const val COLLECTOR_NO_HAND_LIMIT_MS = 300L
 private const val COLLECTOR_STILL_LIMIT_MS = 600L
 private const val COLLECTOR_COOLDOWN_MS = 800L
@@ -581,56 +580,6 @@ class MainActivity : FlutterActivity() {
             }
         }
         return frameData
-    }
-
-    // Hand-to-face distances for the clip collector (saved to <LABEL>_handface_<ts>.csv).
-    // Layout: [left hand 18][right hand 18]; per hand, for hand points (wrist, thumb tip, index tip)
-    // x face points (forehead, nose, mouth, chin, left cheek, right cheek) = 3 x 6.
-    // Distances are in pixels of the upright image divided by face width (cheek to cheek).
-    // -1 means that hand or the face was not detected.
-    private fun computeHandFaceDistances(
-        landmarks: List<List<NormalizedLandmark>>,
-        handednesses: List<List<Category>>
-    ): FloatArray {
-        val out = FloatArray(HANDFACE_FEATURES) { -1f }
-        val face = faceExpressionHelper?.currentLandmarks ?: return out
-        if (face.size < 455 * 2) return out
-        val upright = lastRotationDegrees == 90 || lastRotationDegrees == 270
-        val w = (if (upright) lastImageHeight else lastImageWidth).toFloat()
-        val h = (if (upright) lastImageWidth else lastImageHeight).toFloat()
-        if (w <= 0f || h <= 0f) return out
-
-        fun facePt(i: Int) = Pair(face[i * 2].toFloat() * w, face[i * 2 + 1].toFloat() * h)
-        val (lcx, lcy) = facePt(234)
-        val (rcx, rcy) = facePt(454)
-        val faceWidth = Math.hypot((rcx - lcx).toDouble(), (rcy - lcy).toDouble()).toFloat()
-        if (faceWidth < 1e-3f) return out
-        val facePts = intArrayOf(10, 1, 13, 152, 234, 454).map { facePt(it) }
-
-        val isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive)
-        for (i in landmarks.indices) {
-            val hand = landmarks[i]
-            if (hand.size < 21) continue
-            val rawIsLeft = handednesses.getOrNull(i)?.getOrNull(0)?.categoryName() == "Left"
-            val isLeft = if (isFrontCamera) rawIsLeft else !rawIsLeft
-            val base = if (isLeft) 0 else HANDFACE_FEATURES / 2
-            intArrayOf(0, 4, 8).forEachIndexed { hi, idx ->
-                var rx = hand[idx].x()
-                var ry = hand[idx].y()
-                when (lastRotationDegrees) {
-                    90 -> { rx = 1.0f - hand[idx].y(); ry = hand[idx].x() }
-                    270 -> { rx = hand[idx].y(); ry = 1.0f - hand[idx].x() }
-                    180 -> { rx = 1.0f - hand[idx].x(); ry = 1.0f - hand[idx].y() }
-                }
-                val px = rx * w
-                val py = ry * h
-                facePts.forEachIndexed { fi, (fx, fy) ->
-                    out[base + hi * facePts.size + fi] =
-                        Math.hypot((px - fx).toDouble(), (py - fy).toDouble()).toFloat() / faceWidth
-                }
-            }
-        }
-        return out
     }
 
     private fun calculateHandMovementValue(prev: FloatArray, curr: FloatArray): Float {
@@ -1295,8 +1244,7 @@ class MainActivity : FlutterActivity() {
             it.name.startsWith("${label}_") &&
             it.name.endsWith(".csv") &&
             !it.name.contains("_clip_") &&
-            !it.name.contains("_face_") &&
-            !it.name.contains("_handface_")
+            !it.name.contains("_face_")
         } ?: 0
 
         showSavedNotification("Saved: $label", "Static total: $staticTotal")
@@ -1314,8 +1262,7 @@ class MainActivity : FlutterActivity() {
                 it.name.startsWith("${label}_") &&
                 it.name.endsWith(".csv") &&
                 !it.name.contains("_clip_") &&
-                !it.name.contains("_face_") &&
-            !it.name.contains("_handface_")
+                !it.name.contains("_face_")
             } ?: 0
         }
 
@@ -2009,11 +1956,9 @@ class MainActivity : FlutterActivity() {
 
         if (handDetected) {
             collectorLastHandTime = now
-            val handFrame = normalizeHandLandmarks(landmarks, handednesses)
-            val movement = if (collectorPrevHandFrame != null) calculateCollectorMovement(collectorPrevHandFrame!!, handFrame) else 0f
-            collectorPrevHandFrame = handFrame
-            // 88 hand features + hand-face distances; split again when saving
-            val frameData = handFrame + computeHandFaceDistances(landmarks, handednesses)
+            val frameData = normalizeHandLandmarks(landmarks, handednesses)
+            val movement = if (collectorPrevHandFrame != null) calculateCollectorMovement(collectorPrevHandFrame!!, frameData) else 0f
+            collectorPrevHandFrame = frameData
 
             if (!isCollectorCollecting) {
                 if (movement >= COLLECTOR_MOTION_START_SPEED) {
@@ -2162,11 +2107,7 @@ class MainActivity : FlutterActivity() {
         try {
             val file = File(getExternalFilesDir(null), fileName)
             FileOutputStream(file).use { output ->
-                resampled.forEach { frame -> output.write((frame.copyOfRange(0, 88).joinToString(",") + "\n").toByteArray()) }
-            }
-            val faceDistFile = File(getExternalFilesDir(null), "${label}_handface_$timestamp.csv")
-            FileOutputStream(faceDistFile).use { output ->
-                resampled.forEach { frame -> output.write((frame.copyOfRange(88, frame.size).joinToString(",") + "\n").toByteArray()) }
+                resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
             Log.i("COLLECTOR", "Clip saved: label=$label frames=${resampled.size} (raw=${trimmedFrames.size}, final=${finalFramesToSave.size}) file=$fileName reason=$reason")
             if (isTwoHandsMode) {
