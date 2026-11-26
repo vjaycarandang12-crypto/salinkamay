@@ -76,13 +76,31 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     _lastPlayedText = text;
     final currentSeqId = ++_sequenceId;
 
-    final characters = text.split('');
+    final words = text.replaceAll('’', "'").trim().split(RegExp(r'\s+'));
     final List<String> validAssetPaths = [];
 
-    for (final char in characters) {
-      final path = await _getValidAssetPath(char);
-      if (path != null) {
-        validAssetPaths.add(path);
+    for (int i = 0; i < words.length; i++) {
+      // Whole-word signs (e.g. "ISANG MILYON", "SAMPU") before fingerspelling.
+      if (i + 1 < words.length) {
+        final phrase = await _getValidAssetPath('${words[i]} ${words[i + 1]}');
+        if (phrase != null) {
+          validAssetPaths.add(phrase);
+          i++;
+          continue;
+        }
+      }
+      if (words[i].length > 1) {
+        final word = await _getValidAssetPath(words[i]);
+        if (word != null) {
+          validAssetPaths.add(word);
+          continue;
+        }
+      }
+      for (final char in words[i].split('')) {
+        final path = await _getValidAssetPath(char);
+        if (path != null) {
+          validAssetPaths.add(path);
+        }
       }
     }
 

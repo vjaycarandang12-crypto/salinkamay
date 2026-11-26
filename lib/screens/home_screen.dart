@@ -187,6 +187,7 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           // Background Gradient decoration
           Positioned(
@@ -249,21 +250,41 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          // Illustration Placeholder (Add your character asset here)
+          // Light blue blobs behind the avatar
+          Positioned(
+            right: 70,
+            top: 60,
+            child: Container(
+              width: 90,
+              height: 110,
+              decoration: BoxDecoration(
+                color: AppTheme.accentBlue.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(50),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 10,
+            bottom: 20,
+            child: Container(
+              width: 150,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppTheme.accentBlue.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(40),
+              ),
+            ),
+          ),
+          // Avatar (overflows the top of the card)
           Positioned(
             right: 0,
             bottom: 0,
-            child: SizedBox(
-              height: 200,
-              width: 180,
-              child: Opacity(
-                opacity: 0.8,
-                child: Icon(
-                  Icons.person_3_rounded, // Replace with your character image
-                  size: 180,
-                  color: AppTheme.accentBlue.withOpacity(0.3),
-                ),
-              ),
+            top: -25,
+            child: Image.asset(
+              'assets/images/MINI AVATAR.png',
+              width: 150,
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomRight,
             ),
           ),
         ],

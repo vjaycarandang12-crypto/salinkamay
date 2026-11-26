@@ -51,9 +51,10 @@ model = models.Sequential([
 ])
 model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
 
-model.fit(Xtr, ytr, validation_data=(Xte, yte), epochs=80, batch_size=16,
+model.fit(Xtr, ytr, validation_data=(Xte, yte), epochs=200, batch_size=16,
           class_weight=cw, verbose=2,
-          callbacks=[tf.keras.callbacks.EarlyStopping(patience=12, restore_best_weights=True)])
+          callbacks=[tf.keras.callbacks.EarlyStopping(patience=25, restore_best_weights=True),
+                     tf.keras.callbacks.ReduceLROnPlateau(factor=0.5, patience=8, min_lr=1e-5)])
 
 pred = model.predict(Xte).argmax(axis=1)
 print("\nHold-out accuracy:", (pred == yte).mean())

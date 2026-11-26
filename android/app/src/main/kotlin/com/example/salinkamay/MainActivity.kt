@@ -80,9 +80,27 @@ private const val PAUSE_GRACE_MS = 600L
 private const val SETTLE_MS = 400L
 private const val STILL_HOLD_MS = 250L
 
+// Collector CLIP Recording Constants
+private const val COLLECTOR_MAX_FRAMES = 60
+private const val COLLECTOR_NO_HAND_LIMIT_MS = 300L
+private const val COLLECTOR_STILL_LIMIT_MS = 600L
+private const val COLLECTOR_COOLDOWN_MS = 800L
+private const val COLLECTOR_MOTION_START_SPEED = 0.030f
+private const val COLLECTOR_STILL_SPEED = 0.018f
+private const val COLLECTOR_2H_MIN_BOTH_RATIO = 0.6f
+
 class MainActivity : FlutterActivity() {
     private var detectMode = "both" // "both", "static", or "motion"
     private var lastStaticLogTime = 0L
+
+    // Collector state variables
+    private val collectorFrames = mutableListOf<FloatArray>()
+    private val collectorFrameTimes = mutableListOf<Long>()
+    private var isCollectorCollecting = false
+    private var collectorLastHandTime = 0L
+    private var collectorStillStartTime = 0L
+    private var collectorCooldownUntil = 0L
+    private var collectorPrevHandFrame: FloatArray? = null
 
     private fun logStaticMode(label: String, conf: Float, sent: Boolean, reason: String = "OK") {
         val now = SystemClock.elapsedRealtime()
@@ -220,6 +238,12 @@ class MainActivity : FlutterActivity() {
             val landmarks = result.landmarks()
             val handednesses = result.handednesses()
             val handDetected = landmarks.isNotEmpty()
+
+            val collectorClipEnabled = isClipMode && isRecording
+            if (currentMode == "record" && collectorClipEnabled) {
+                processCollectorClipRecording(handDetected, landmarks, handednesses)
+                return@HandLandmarkDetector
+            }
 
             val currentTime = System.currentTimeMillis()
             frameCounter30++
@@ -1911,7 +1935,226 @@ class MainActivity : FlutterActivity() {
         updateRecordButtonUI()
     }
 
+    private fun processCollectorClipRecording(
+        handDetected: Boolean,
+        landmarks: List<List<NormalizedLandmark>>,
+        handednesses: List<List<Category>>
+    ) {
+        runOnUiThread {
+            val handData = mutableListOf<Pair<List<Pair<Float, Float>>, String>>()
+            for (i in landmarks.indices) {
+                val points = landmarks[i].map { Pair(it.x(), it.y()) }
+                val label = if (handednesses[i][0].categoryName() == "Left") "L" else "R"
+                handData.add(Pair(points, label))
+            }
+            handOverlay.updateData(handData, lastImageWidth, lastImageHeight, lastRotationDegrees)
+            if (::recordHandChip.isInitialized) updateRecordHandChip(landmarks, handednesses)
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        if (now < collectorCooldownUntil) return
+
+        if (handDetected) {
+            collectorLastHandTime = now
+            val frameData = normalizeHandLandmarks(landmarks, handednesses)
+            val movement = if (collectorPrevHandFrame != null) calculateCollectorMovement(collectorPrevHandFrame!!, frameData) else 0f
+            collectorPrevHandFrame = frameData
+
+            if (!isCollectorCollecting) {
+                if (movement >= COLLECTOR_MOTION_START_SPEED) {
+                    isCollectorCollecting = true
+                    collectorFrames.clear()
+                    collectorFrameTimes.clear()
+                    collectorStillStartTime = 0L
+                    collectorFrames.add(frameData)
+                    collectorFrameTimes.add(now)
+                    Log.i("COLLECTOR", "Clip start: movement=$movement")
+                    runOnUiThread {
+                        if (::recordHandChip.isInitialized) {
+                            recordHandChip.text = "Recording: 1 frames"
+                        }
+                    }
+                }
+            } else {
+                collectorFrames.add(frameData)
+                collectorFrameTimes.add(now)
+                runOnUiThread {
+                    if (::recordHandChip.isInitialized) {
+                        recordHandChip.text = "Recording: ${collectorFrames.size} frames"
+                    }
+                }
+
+                if (movement < COLLECTOR_STILL_SPEED) {
+                    if (collectorStillStartTime == 0L) {
+                        collectorStillStartTime = now
+                    } else if (now - collectorStillStartTime >= COLLECTOR_STILL_LIMIT_MS) {
+                        Log.i("COLLECTOR", "Ending clip: hand still for 600ms")
+                        saveCollectorClip("still")
+                        return
+                    }
+                } else {
+                    collectorStillStartTime = 0L
+                }
+
+                if (collectorFrames.size >= COLLECTOR_MAX_FRAMES) {
+                    Log.i("COLLECTOR", "Ending clip: reached 60 frames")
+                    saveCollectorClip("max_frames")
+                    return
+                }
+            }
+        } else {
+            if (isCollectorCollecting) {
+                if (now - collectorLastHandTime >= COLLECTOR_NO_HAND_LIMIT_MS) {
+                    Log.i("COLLECTOR", "Ending clip: hand lost for 300ms")
+                    saveCollectorClip("hand_lost")
+                }
+            }
+        }
+    }
+
+    private fun saveCollectorClip(reason: String) {
+        if (!isCollectorCollecting || collectorFrames.isEmpty()) {
+            isCollectorCollecting = false
+            collectorFrames.clear()
+            collectorFrameTimes.clear()
+            collectorPrevHandFrame = null
+            return
+        }
+
+        isCollectorCollecting = false
+        collectorPrevHandFrame = null
+        val rawFrames = ArrayList(collectorFrames)
+        val rawFrameTimes = ArrayList(collectorFrameTimes)
+        collectorFrames.clear()
+        collectorFrameTimes.clear()
+
+        // Trim the frames captured after the hand went still (by timestamp, not an assumed frame rate)
+        val stillFramesCount = if (reason == "still" && collectorStillStartTime != 0L) {
+            rawFrameTimes.count { it >= collectorStillStartTime }.coerceIn(0, rawFrames.size - 1)
+        } else 0
+        val trimmedFrames = if (stillFramesCount > 0 && rawFrames.size > stillFramesCount) {
+            rawFrames.subList(0, rawFrames.size - stillFramesCount)
+        } else {
+            rawFrames
+        }
+
+        val label = getSanitizedLabel()
+        if (label.isEmpty()) {
+            Log.e("COLLECTOR", "Clip skip: label input is empty")
+            runOnUiThread {
+                Toast.makeText(this, "Save failed: empty label", Toast.LENGTH_SHORT).show()
+            }
+            collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+            return
+        }
+
+        if (trimmedFrames.isEmpty()) {
+            Log.e("COLLECTOR", "Clip skip: no valid frames recorded for $label")
+            collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+            return
+        }
+
+        var finalFramesToSave = trimmedFrames
+
+        if (isTwoHandsMode) {
+            fun hasBothHands(frame: FloatArray): Boolean {
+                val leftPresent = frame[84] != 0f || frame[85] != 0f
+                val rightPresent = frame[86] != 0f || frame[87] != 0f
+                return leftPresent && rightPresent
+            }
+
+            var start2H = 0
+            while (start2H < trimmedFrames.size && !hasBothHands(trimmedFrames[start2H])) {
+                start2H++
+            }
+
+            var end2H = trimmedFrames.size - 1
+            while (end2H >= start2H && !hasBothHands(trimmedFrames[end2H])) {
+                end2H--
+            }
+
+            if (start2H > end2H) {
+                Log.e("COLLECTOR", "2H Clip skip for $label: no 2-hand frames found in ${trimmedFrames.size} raw frames")
+                runOnUiThread {
+                    Toast.makeText(this, "Need both hands / Kailangan ng dalawang kamay", Toast.LENGTH_SHORT).show()
+                }
+                collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+                return
+            }
+
+            val trimmed2HFrames = trimmedFrames.subList(start2H, end2H + 1)
+            val bothHandsCount = trimmed2HFrames.count { hasBothHands(it) }
+            val bothRatio = bothHandsCount.toFloat() / trimmed2HFrames.size.toFloat()
+
+            Log.i("COLLECTOR", "2H trim check for $label: rawFrames=${trimmedFrames.size}, trimmed2H=${trimmed2HFrames.size}, bothCount=$bothHandsCount, ratio=${(bothRatio * 100).toInt()}%")
+
+            if (trimmed2HFrames.size < 15 || bothRatio < COLLECTOR_2H_MIN_BOTH_RATIO) {
+                Log.e("COLLECTOR", "2H Clip skip for $label: ratio=${(bothRatio * 100).toInt()}% < ${(COLLECTOR_2H_MIN_BOTH_RATIO * 100).toInt()}% or frames=${trimmed2HFrames.size} < 15")
+                runOnUiThread {
+                    Toast.makeText(this, "Need both hands / Kailangan ng dalawang kamay", Toast.LENGTH_SHORT).show()
+                }
+                collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+                return
+            }
+
+            finalFramesToSave = trimmed2HFrames
+        }
+
+        val resampled = resampleSegment(finalFramesToSave, RESAMPLED_FRAMES_COUNT)
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
+        val fileName = "${label}_clip_$timestamp.csv"
+
+        try {
+            val file = File(getExternalFilesDir(null), fileName)
+            FileOutputStream(file).use { output ->
+                resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
+            }
+            Log.i("COLLECTOR", "Clip saved: label=$label frames=${resampled.size} (raw=${trimmedFrames.size}, final=${finalFramesToSave.size}) file=$fileName reason=$reason")
+            if (isTwoHandsMode) {
+                showSaved2HNotification(label)
+            } else {
+                showSavedClipNotification(label)
+            }
+        } catch (e: Exception) {
+            Log.e("COLLECTOR", "Clip save failed for $label: ${e.message}", e)
+        } finally {
+            collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+        }
+    }
+
+    private fun calculateCollectorMovement(prev: FloatArray, curr: FloatArray): Float {
+        var totalDist = 0f
+        var count = 0
+
+        val leftPrevPresent = prev.sliceArray(0..41).any { it != 0f }
+        val leftCurrPresent = curr.sliceArray(0..41).any { it != 0f }
+        if (leftPrevPresent && leftCurrPresent) {
+            for (j in 0 until 21) {
+                val dx = curr[j * 2] - prev[j * 2]
+                val dy = curr[j * 2 + 1] - prev[j * 2 + 1]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
+            }
+        }
+
+        val rightPrevPresent = prev.sliceArray(42..83).any { it != 0f }
+        val rightCurrPresent = curr.sliceArray(42..83).any { it != 0f }
+        if (rightPrevPresent && rightCurrPresent) {
+            for (j in 0 until 21) {
+                val dx = curr[42 + j * 2] - prev[42 + j * 2]
+                val dy = curr[42 + j * 2 + 1] - prev[42 + j * 2 + 1]
+                totalDist += Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                count++
+            }
+        }
+
+        return if (count > 0) totalDist / count else 0f
+    }
+
     private fun stopActualRecording() {
+        if (currentMode == "record" && isClipMode && isCollectorCollecting) {
+            saveCollectorClip("recording_stopped")
+        }
         isRecording = false
         isSegmentCollecting = false
         activeSegment.clear()
@@ -1919,6 +2162,10 @@ class MainActivity : FlutterActivity() {
         missedFrameCounter = 0
         prevHandFrame = null
         rollingBuffer.clear()
+        isCollectorCollecting = false
+        collectorFrames.clear()
+        collectorFrameTimes.clear()
+        collectorPrevHandFrame = null
         if (!isClipMode) {
             recordedFrames.clear()
         }
