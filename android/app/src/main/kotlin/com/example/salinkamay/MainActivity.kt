@@ -176,6 +176,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var savedClipToastSubtitleText: TextView
     private val savedClipToastHandler = Handler(Looper.getMainLooper())
     private var savedClipToastRunnable: Runnable? = null
+    @Volatile private var lastSavedFiles: List<File> = emptyList()
 
     private var selectedTimerSeconds = 0
     private var isCountingDown = false
@@ -669,6 +670,7 @@ class MainActivity : FlutterActivity() {
                     FileOutputStream(file).use { output ->
                         resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                     }
+                    lastSavedFiles = listOf(file)
                     if (isVideoImportActive) {
                         importedSavedCount += resampled.size
                         val count = importedSavedCount
@@ -1208,7 +1210,33 @@ class MainActivity : FlutterActivity() {
         textLayout.addView(savedClipToastSubtitleText)
 
         savedClipToastContainer.addView(textLayout)
+
+        val deleteSavedButton = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(dp16, 0, 0, 0)
+            }
+            text = "DELETE"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setPadding(dp12, dp10, dp12, dp10)
+            background = GradientDrawable().apply {
+                setColor(0xFFDC2626.toInt())
+                cornerRadius = dp14
+            }
+            setOnClickListener { deleteLastSaved() }
+        }
+        savedClipToastContainer.addView(deleteSavedButton)
         cameraContainer.addView(savedClipToastContainer)
+    }
+
+    private fun deleteLastSaved() {
+        val files = lastSavedFiles
+        lastSavedFiles = emptyList()
+        val deleted = files.count { it.exists() && it.delete() }
+        savedClipToastRunnable?.let { savedClipToastHandler.removeCallbacks(it) }
+        savedClipToastContainer.visibility = View.GONE
+        Toast.makeText(this, if (deleted > 0) "Deleted last recording" else "Nothing to delete", Toast.LENGTH_SHORT).show()
     }
 
     private fun showSavedNotification(title: String, subtitle: String) {
@@ -1224,7 +1252,7 @@ class MainActivity : FlutterActivity() {
             savedClipToastRunnable = Runnable {
                 savedClipToastContainer.visibility = View.GONE
             }
-            savedClipToastHandler.postDelayed(savedClipToastRunnable!!, 2000L)
+            savedClipToastHandler.postDelayed(savedClipToastRunnable!!, 4000L)
         }
     }
 
@@ -2109,6 +2137,7 @@ class MainActivity : FlutterActivity() {
             FileOutputStream(file).use { output ->
                 resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
+            lastSavedFiles = listOf(file)
             Log.i("COLLECTOR", "Clip saved: label=$label frames=${resampled.size} (raw=${trimmedFrames.size}, final=${finalFramesToSave.size}) file=$fileName reason=$reason")
             if (isTwoHandsMode) {
                 showSaved2HNotification(label)
@@ -2206,6 +2235,7 @@ class MainActivity : FlutterActivity() {
             FileOutputStream(file).use { output ->
                 frames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
+            lastSavedFiles = listOf(file)
             Log.i("MainActivity", "Static batch saved successfully for $label: ${file.name}")
             if (isTwoHandsMode) {
                 showSaved2HNotification(label)
@@ -2226,6 +2256,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val savedNow = mutableListOf<File>()
 
         if (recordedFrames.isNotEmpty()) {
             if (isClipMode) {
@@ -2247,6 +2278,8 @@ class MainActivity : FlutterActivity() {
                     FileOutputStream(file).use { output ->
                         resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                     }
+                    savedNow.add(file)
+                    lastSavedFiles = savedNow.toList()
                     Log.i("MainActivity", "Clip saved successfully for $label: $fileName (${resampled.size}x88)")
                     if (isTwoHandsMode) {
                         showSaved2HNotification(label)
@@ -2265,6 +2298,8 @@ class MainActivity : FlutterActivity() {
                     FileOutputStream(file).use { output ->
                         recordedFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                     }
+                    savedNow.add(file)
+                    lastSavedFiles = savedNow.toList()
                     Log.i("MainActivity", "Static data saved successfully for $label: $fileName (${recordedFrames.size} frames)")
                     if (isTwoHandsMode) {
                         showSaved2HNotification(label)
@@ -2286,6 +2321,8 @@ class MainActivity : FlutterActivity() {
                 FileOutputStream(faceFile).use { output ->
                     faceFrames.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
                 }
+                savedNow.add(faceFile)
+                lastSavedFiles = savedNow.toList()
                 Log.i("MainActivity", "Face data saved successfully for $label: $faceFileName")
                 showSavedFaceNotification(label)
             } catch (e: Exception) {

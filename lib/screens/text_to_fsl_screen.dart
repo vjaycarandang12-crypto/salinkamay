@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:video_player/video_player.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/app_header.dart';
@@ -19,6 +21,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   final TextEditingController _textController = TextEditingController();
 
   VideoPlayerController? _videoPlayerController;
+  VideoPlayerController? _idleController;
   int _sequenceId = 0;
   String? _lastPlayedText;
 
@@ -27,6 +30,86 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   double get _currentSpeed => _speeds[_speedIndex];
 
   final Map<String, bool> _assetExistenceCache = {};
+
+  final FlutterTts _tts = FlutterTts();
+  bool _speakerOn = true;
+  bool _ttsReady = false;
+
+  // Slow, young-male-sounding voice: prefer a male voice, slightly lowered pitch.
+  Future<void> _setupTts() async {
+    if (_ttsReady) return;
+    _ttsReady = true;
+    await _tts.awaitSpeakCompletion(true);
+    // Use Google's engine if installed; phone-brand engines often sound robotic.
+    try {
+      final engines = (await _tts.getEngines as List?) ?? [];
+      if (engines.contains('com.google.android.tts')) {
+        await _tts.setEngine('com.google.android.tts');
+      }
+    } catch (_) {}
+    // Too slow makes it choppy/robotic; 0.4 is slow but still natural.
+    await _tts.setSpeechRate(0.4);
+    for (final tag in ['fil-PH', 'tl-PH', 'en-US']) {
+      try {
+        final ok = await _tts.isLanguageAvailable(tag);
+        if (ok == true || ok == 1) {
+          await _tts.setLanguage(tag);
+          break;
+        }
+      } catch (_) {}
+    }
+    // Google TTS voice names don't say "male", so also match known male voice IDs
+    // (Filipino first, then English).
+    const knownMale = ['fil-ph-x-fid', 'en-us-x-iom', 'en-us-x-iol', 'en-us-x-tpd'];
+    Map? male;
+    try {
+      final voices = (await _tts.getVoices as List?) ?? [];
+      int bestRank = 999;
+      for (final v in voices) {
+        if (v is! Map) continue;
+        final name = '${v['name']}'.toLowerCase();
+        final locale = '${v['locale']}'.toLowerCase();
+        int rank = knownMale.indexWhere((id) => name.startsWith(id));
+        if (rank == -1) {
+          final tagged = (name.contains('male') && !name.contains('female')) ||
+              '${v['gender']}'.toLowerCase() == 'male';
+          if (!tagged) continue;
+          rank = (locale.startsWith('fil') || locale.startsWith('tl')) ? 0 : 50;
+        }
+        // Prefer offline voices so it works without internet.
+        if (name.contains('network')) rank += 10;
+        if (rank < bestRank) {
+          bestRank = rank;
+          male = v;
+        }
+      }
+      if (male != null) {
+        await _tts.setVoice({
+          'name': '${male['name']}',
+          'locale': '${male['locale']}',
+        });
+      }
+    } catch (_) {}
+    // Big pitch shifts sound robotic, so keep it close to normal.
+    await _tts.setPitch(male != null ? 1.0 : 0.85);
+  }
+
+  String _labelFromAsset(String assetPath) {
+    final file = assetPath.split('/').last;
+    final dot = file.lastIndexOf('.');
+    return (dot != -1 ? file.substring(0, dot) : file)
+        .replaceAll('-', ' ')
+        .toLowerCase();
+  }
+
+  Future<void> _toggleSpeaker() async {
+    setState(() => _speakerOn = !_speakerOn);
+    if (_speakerOn) {
+      await _setupTts();
+    } else {
+      await _tts.stop();
+    }
+  }
 
   String get _speedLabel {
     final speed = _currentSpeed;
@@ -37,9 +120,48 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _startIdle();
+  }
+
+  // Idle loop shown while no sign plays. It starts and ends in the rest pose the
+  // sign videos start in, so switching to a sign (and back) is seamless.
+  Future<void> _startIdle() async {
+    final c = VideoPlayerController.asset('assets/images/avatar_idle.mp4');
+    try {
+      await c.initialize();
+      await c.setLooping(true);
+      await c.setVolume(0);
+    } catch (_) {
+      c.dispose();
+      return; // keeps showing the still picture
+    }
+    if (!mounted) {
+      c.dispose();
+      return;
+    }
+    _idleController = c;
+    if (_videoPlayerController == null) await c.play();
+    setState(() {});
+  }
+
+  void _pauseIdle() {
+    _idleController?.pause();
+    _idleController?.seekTo(Duration.zero);
+  }
+
+  void _resumeIdle() {
+    _idleController?.seekTo(Duration.zero);
+    _idleController?.play();
+  }
+
+  @override
   void dispose() {
     _sequenceId++;
+    _tts.stop();
     _videoPlayerController?.dispose();
+    _idleController?.dispose();
     _textController.dispose();
     super.dispose();
   }
@@ -70,16 +192,168 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     return null;
   }
 
+  static const Map<String, int> _scaleWords = {
+    'thousand': 1000, 'libo': 1000,
+    'million': 1000000, 'milyon': 1000000,
+    'billion': 1000000000, 'bilyon': 1000000000,
+    'trillion': 1000000000000, 'trilyon': 1000000000000,
+  };
+
+  static const List<String> _ones = [
+    'ZERO', 'ISA', 'DALAWA', 'TATLO', 'APAT', 'LIMA', 'ANIM', 'PITO', 'WALO', 'SIYAM',
+  ];
+  static const List<String> _teens = [
+    'SAMPU', 'LABING-ISA', 'LABINDALAWA', 'LABINTATLO', 'LABING-APAT',
+    'LABINLIMA', 'LABING-ANIM', 'LABIMPITO', 'LABINGWALO', 'LABINSIYAM',
+  ];
+  static const List<String> _tens = [
+    '', '', 'DALAWAMPU', 'TATLUMPU', 'APATNAPU', 'LIMAMPU',
+    'ANIMNAPU', 'PITUMPU', 'WALUMPU', 'SIYAMNAPU',
+  ];
+
+  /// Tagalog number labels for [n] (matching video file names).
+  /// A label may be "A|B" meaning: use video A if it exists, else B (parts joined by '+').
+  static List<String> _numberLabels(int n) {
+    if (n < 10) return [_ones[n]];
+    if (n < 20) return [_teens[n - 10]];
+    if (n < 100) {
+      final t = _tens[n ~/ 10];
+      final o = n % 10;
+      if (o == 0) return [t];
+      // e.g. 91 -> signs for "9" then "1".
+      return [_ones[n ~/ 10], _ones[o]];
+    }
+    const scales = [
+      [1000000000000, 'ISANG TRILYON', 'TRILYON'],
+      [1000000000, 'ISANG BILYON', 'BILYON'],
+      [1000000, 'ISANG MILYON', 'MILYON'],
+      [1000, 'SANLIBO', 'LIBO'],
+      [100, 'SANDAAN', 'DAAN'],
+    ];
+    for (final s in scales) {
+      final unit = s[0] as int;
+      if (n >= unit) {
+        final count = n ~/ unit;
+        final rest = n % unit;
+        final labels = <String>[];
+        if (count == 1) {
+          labels.add(s[1] as String);
+        } else {
+          labels.addAll(_numberLabels(count));
+          labels.add('${s[2]}|${s[1]}');
+        }
+        if (rest > 0) labels.addAll(_numberLabels(rest));
+        return labels;
+      }
+    }
+    return [];
+  }
+
+  /// Spoken Tagalog for [n], e.g. 91 -> "siyamnapu't isa", 191 -> "sandaan siyamnapu't isa".
+  static String _numberSpeech(int n) {
+    if (n < 10) return _ones[n].toLowerCase();
+    if (n < 20) return _teens[n - 10].toLowerCase().replaceAll('-', ' ');
+    if (n < 100) {
+      final t = _tens[n ~/ 10].toLowerCase();
+      final o = n % 10;
+      return o == 0 ? t : "$t't ${_ones[o].toLowerCase()}";
+    }
+    const scales = [
+      [1000000000000, 'isang trilyon', 'trilyon'],
+      [1000000000, 'isang bilyon', 'bilyon'],
+      [1000000, 'isang milyon', 'milyon'],
+      [1000, 'sanlibo', 'libo'],
+      [100, 'sandaan', 'daan'],
+    ];
+    for (final s in scales) {
+      final unit = s[0] as int;
+      if (n >= unit) {
+        final count = n ~/ unit;
+        final rest = n % unit;
+        String text;
+        if (count == 1) {
+          text = s[1] as String;
+        } else {
+          // Tagalog linker: dalawang libo, anim na daan.
+          final c = _numberSpeech(count);
+          final linked = RegExp(r'[aeiou]$').hasMatch(c)
+              ? '${c}ng'
+              : c.endsWith('n')
+                  ? '${c}g'
+                  : '$c na';
+          text = '$linked ${s[2]}';
+        }
+        return rest > 0 ? '$text ${_numberSpeech(rest)}' : text;
+      }
+    }
+    return '';
+  }
+
+  Future<List<String>> _numberAssetPaths(int n) async {
+    final paths = <String>[];
+    for (final label in _numberLabels(n)) {
+      final options = label.split('|');
+      final path = await _getValidAssetPath(options[0]);
+      if (path != null) {
+        paths.add(path);
+      } else if (options.length > 1) {
+        for (final part in options[1].split('+')) {
+          final p = await _getValidAssetPath(part);
+          if (p != null) paths.add(p);
+        }
+      }
+    }
+    return paths;
+  }
+
+  Future<File> _assetToTempFile(String assetPath) async {
+    final name = assetPath.split('/').last.replaceAll(RegExp(r"[ ']"), '_');
+    final file = File('${Directory.systemTemp.path}/fsl_$name');
+    if (!await file.exists()) {
+      final data = await rootBundle.load(assetPath);
+      await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+    }
+    return file;
+  }
+
   Future<void> _playSequence(String text) async {
     if (text.trim().isEmpty) return;
 
     _lastPlayedText = text;
     final currentSeqId = ++_sequenceId;
+    await _tts.stop();
+    if (_speakerOn) await _setupTts();
 
     final words = text.replaceAll('’', "'").trim().split(RegExp(r'\s+'));
     final List<String> validAssetPaths = [];
+    // Index -> text to say for that video (null = say nothing, part of a number).
+    final Map<int, String?> speakOverride = {};
+
+    Future<void> addNumber(int n) async {
+      final start = validAssetPaths.length;
+      validAssetPaths.addAll(await _numberAssetPaths(n));
+      for (int k = start; k < validAssetPaths.length; k++) {
+        speakOverride[k] = k == start ? _numberSpeech(n) : null;
+      }
+    }
 
     for (int i = 0; i < words.length; i++) {
+      // Typed numbers (e.g. "21", "1,000", "1 million") -> Tagalog number signs.
+      final digits = words[i].replaceAll(',', '');
+      if (RegExp(r'^\d+$').hasMatch(digits)) {
+        int? n = int.tryParse(digits);
+        if (n != null && i + 1 < words.length) {
+          final scale = _scaleWords[words[i + 1].toLowerCase()];
+          if (scale != null) {
+            n *= scale;
+            i++;
+          }
+        }
+        if (n != null) {
+          await addNumber(n);
+          continue;
+        }
+      }
       // Whole-word signs (e.g. "ISANG MILYON", "SAMPU") before fingerspelling.
       if (i + 1 < words.length) {
         final phrase = await _getValidAssetPath('${words[i]} ${words[i + 1]}');
@@ -96,10 +370,27 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
           continue;
         }
       }
+      final spellStart = validAssetPaths.length;
       for (final char in words[i].split('')) {
+        final digit = int.tryParse(char);
+        if (digit != null) {
+          await addNumber(digit);
+          continue;
+        }
         final path = await _getValidAssetPath(char);
         if (path != null) {
           validAssetPaths.add(path);
+        }
+      }
+      // Fingerspelled word: say it as a whole word if it can be pronounced
+      // (all letters, has a vowel), otherwise each letter is said.
+      final w = words[i].toLowerCase();
+      final sayable = w.length > 1 &&
+          RegExp(r'^[a-zñ]+$').hasMatch(w) &&
+          RegExp(r'[aeiouy]').hasMatch(w);
+      if (sayable && validAssetPaths.length > spellStart) {
+        for (int k = spellStart; k < validAssetPaths.length; k++) {
+          speakOverride[k] = k == spellStart ? w : null;
         }
       }
     }
@@ -108,6 +399,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       if (_videoPlayerController != null) {
         final oldController = _videoPlayerController;
         _videoPlayerController = null;
+        _resumeIdle();
         if (mounted && currentSeqId == _sequenceId) {
           setState(() {});
         }
@@ -116,6 +408,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       return;
     }
 
+    Future<void> speech = Future<void>.value();
     for (int i = 0; i < validAssetPaths.length; i++) {
       if (!mounted || currentSeqId != _sequenceId) break;
 
@@ -123,7 +416,11 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       VideoPlayerController? nextController;
 
       try {
-        nextController = VideoPlayerController.asset(assetPath);
+        // video_player can't open asset names with spaces (e.g. "ISANG MILYON.mp4"),
+        // so play those from a temp-file copy instead.
+        nextController = assetPath.contains(' ')
+            ? VideoPlayerController.file(await _assetToTempFile(assetPath))
+            : VideoPlayerController.asset(assetPath);
         await nextController.initialize();
         await nextController.setPlaybackSpeed(_currentSpeed);
       } catch (e) {
@@ -138,6 +435,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
 
       final oldController = _videoPlayerController;
       _videoPlayerController = nextController;
+      _pauseIdle();
 
       if (mounted) {
         setState(() {});
@@ -167,6 +465,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       nextController.addListener(listener);
       await nextController.play();
 
+      // Speaker on: say this sign's label (or the whole number) while its video plays.
+      final speakText = speakOverride.containsKey(i)
+          ? speakOverride[i]
+          : _labelFromAsset(assetPath);
+      if (_speakerOn && speakText != null) {
+        speech = _tts.speak(speakText);
+      }
+
       final videoDuration = nextController.value.duration;
       final timeoutDuration = (videoDuration.inMilliseconds > 0)
           ? Duration(
@@ -183,6 +489,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
 
       nextController.removeListener(listener);
 
+      // Wait for the word to finish so signs are read one at a time
+      // (but keep going while the rest of the same number is signed).
+      final nextSilent =
+          speakOverride.containsKey(i + 1) && speakOverride[i + 1] == null;
+      if (!nextSilent) {
+        await speech.timeout(const Duration(seconds: 8), onTimeout: () {});
+      }
+
       if (currentSeqId != _sequenceId) {
         break;
       }
@@ -191,6 +505,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     if (mounted && currentSeqId == _sequenceId) {
       final oldController = _videoPlayerController;
       _videoPlayerController = null;
+      _resumeIdle();
       setState(() {});
       await oldController?.dispose();
     }
@@ -272,6 +587,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         },
         actions: [
           IconButton(
+            icon: Icon(
+              _speakerOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+            onPressed: _toggleSpeaker,
+          ),
+          IconButton(
             icon: const Icon(
               Icons.info_outline_rounded,
               color: Colors.white,
@@ -290,6 +613,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             Positioned.fill(
               child: AvatarArea(
                 controller: _videoPlayerController,
+                idleController: _idleController,
               ),
             ),
 
@@ -400,24 +724,32 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   }
 }
 
-/// Separate composable/widget for the avatar area, displaying centered avatar or video player
+/// Separate composable/widget for the avatar area: the sign video while one plays,
+/// otherwise the idle loop (or the still picture if the loop can't load)
 class AvatarArea extends StatelessWidget {
   final VideoPlayerController? controller;
+  final VideoPlayerController? idleController;
 
   const AvatarArea({
     super.key,
     this.controller,
+    this.idleController,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = (controller != null && controller!.value.isInitialized)
+        ? controller
+        : (idleController != null && idleController!.value.isInitialized)
+            ? idleController
+            : null;
     return Container(
       color: Colors.white,
       alignment: Alignment.center,
-      child: (controller != null && controller!.value.isInitialized)
+      child: c != null
           ? AspectRatio(
-              aspectRatio: controller!.value.aspectRatio,
-              child: VideoPlayer(controller!),
+              aspectRatio: c.value.aspectRatio,
+              child: VideoPlayer(c),
             )
           : Image.asset(
               'assets/images/avatar.png',

@@ -110,9 +110,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
     _initTts();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final prefs = await SharedPreferences.getInstance();
-      final savedMode = prefs.getString('detect_mode') ?? 'both';
-      await _setDetectMode(savedMode, saveToPrefs: false, showToast: false);
+      // Always start in S/M (static + motion) mode.
+      await _setDetectMode('both', saveToPrefs: false, showToast: false);
       _syncNativeCamera().then((_) {
         if (_isNativeCameraActive) {
           _startListeningToPredictions();

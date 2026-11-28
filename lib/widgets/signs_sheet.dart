@@ -11,9 +11,49 @@ String displayLabel(String l) => displayNames[l] ?? l;
 enum _SortMode { az, za, newest }
 enum _LabelCategory { letter, number, word }
 
+// Tagalog number labels (video names) -> numeric value.
+final Map<String, int> _tagalogNumbers = () {
+  const ones = ['ZERO', 'ISA', 'DALAWA', 'TATLO', 'APAT', 'LIMA', 'ANIM', 'PITO', 'WALO', 'SIYAM'];
+  const teens = ['SAMPU', 'LABING-ISA', 'LABINDALAWA', 'LABINTATLO', 'LABING-APAT',
+      'LABINLIMA', 'LABING-ANIM', 'LABIMPITO', 'LABINGWALO', 'LABINSIYAM'];
+  const tens = ['', '', 'DALAWAMPU', 'TATLUMPU', 'APATNAPU', 'LIMAMPU',
+      'ANIMNAPU', 'PITUMPU', 'WALUMPU', 'SIYAMNAPU'];
+  final m = <String, int>{};
+  for (int i = 0; i < 10; i++) {
+    m[ones[i]] = i;
+    m[teens[i]] = 10 + i;
+  }
+  for (int t = 2; t < 10; t++) {
+    m[tens[t]] = t * 10;
+    for (int o = 1; o < 10; o++) {
+      m["${tens[t]}'T ${ones[o]}"] = t * 10 + o;
+    }
+  }
+  m['SANDAAN'] = 100;
+  m['SANLIBO'] = 1000;
+  m['ISANG MILYON'] = 1000000;
+  m['ISANG BILYON'] = 1000000000;
+  m['ISANG TRILYON'] = 1000000000000;
+  return m;
+}();
+
+int? _numberValue(String raw) {
+  final display = displayLabel(raw).trim();
+  return int.tryParse(display) ??
+      int.tryParse(raw.trim()) ??
+      _tagalogNumbers[display.toUpperCase().replaceAll('’', "'")];
+}
+
+// Badge text: numeral for numbers, "#" for million and up, else first letter.
+String _badgeText(String raw, String display) {
+  final n = _numberValue(raw);
+  if (n != null) return n >= 1000000 ? '#' : '$n';
+  return display.length == 1 ? display : display.substring(0, 1);
+}
+
 _LabelCategory _getCategory(String raw) {
   final display = displayLabel(raw).trim();
-  final numVal = int.tryParse(display) ?? int.tryParse(raw.trim());
+  final numVal = _numberValue(raw);
   if (numVal != null) {
     return _LabelCategory.number;
   }
@@ -27,6 +67,12 @@ class _SignGroupSection {
   final String title;
   final List<String> items;
   _SignGroupSection(this.title, this.items);
+}
+
+// Row at the top of an opened category that goes back to the category list.
+class _BackRow {
+  final String title;
+  _BackRow(this.title);
 }
 
 class SignsSheet extends StatefulWidget {
@@ -49,6 +95,8 @@ class _SignsSheetState extends State<SignsSheet> {
   final TextEditingController _search = TextEditingController();
   _SortMode _sort = _SortMode.az;
   String _query = '';
+  // Category opened from the category list; null = show the categories only.
+  String? _openCategory;
 
   @override
   void initState() {
@@ -99,8 +147,8 @@ class _SignsSheetState extends State<SignsSheet> {
       if (_sort == _SortMode.az) {
         if (isNumber) {
           list.sort((a, b) {
-            final na = int.tryParse(displayLabel(a)) ?? int.tryParse(a) ?? 0;
-            final nb = int.tryParse(displayLabel(b)) ?? int.tryParse(b) ?? 0;
+            final na = _numberValue(a) ?? 0;
+            final nb = _numberValue(b) ?? 0;
             return na.compareTo(nb);
           });
         } else {
@@ -109,8 +157,8 @@ class _SignsSheetState extends State<SignsSheet> {
       } else if (_sort == _SortMode.za) {
         if (isNumber) {
           list.sort((a, b) {
-            final na = int.tryParse(displayLabel(a)) ?? int.tryParse(a) ?? 0;
-            final nb = int.tryParse(displayLabel(b)) ?? int.tryParse(b) ?? 0;
+            final na = _numberValue(a) ?? 0;
+            final nb = _numberValue(b) ?? 0;
             return nb.compareTo(na);
           });
         } else {
@@ -139,7 +187,7 @@ class _SignsSheetState extends State<SignsSheet> {
     sortList(words);
 
     final result = <_SignGroupSection>[];
-    if (letters.isNotEmpty) result.add(_SignGroupSection('Letters', letters));
+    if (letters.isNotEmpty) result.add(_SignGroupSection('Fingerspelling', letters));
     if (numbers.isNotEmpty) result.add(_SignGroupSection('Numbers', numbers));
     if (words.isNotEmpty) result.add(_SignGroupSection('Words', words));
     return result;
@@ -150,11 +198,21 @@ class _SignsSheetState extends State<SignsSheet> {
     final filteredLabels = _filtered;
     final sections = _getGroupedSections(filteredLabels);
 
+    // No search: show only the categories, or the signs of the opened one.
+    // Searching lists the matching signs of every category.
     final List<dynamic> listElements = [];
-    for (final sec in sections) {
-      listElements.add(sec.title);
-      for (final raw in sec.items) {
-        listElements.add({'raw': raw, 'display': displayLabel(raw)});
+    if (_query.isEmpty && _openCategory == null) {
+      listElements.addAll(sections);
+    } else {
+      final shown = _query.isEmpty
+          ? sections.where((s) => s.title == _openCategory)
+          : sections;
+      if (_query.isEmpty) listElements.add(_BackRow(_openCategory!));
+      for (final sec in shown) {
+        if (_query.isNotEmpty) listElements.add(sec.title);
+        for (final raw in sec.items) {
+          listElements.add({'raw': raw, 'display': displayLabel(raw)});
+        }
       }
     }
 
@@ -300,6 +358,62 @@ class _SignsSheetState extends State<SignsSheet> {
                         itemCount: listElements.length,
                         itemBuilder: (_, i) {
                           final element = listElements[i];
+                          if (element is _SignGroupSection) {
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              leading: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E3A8A),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(Icons.folder_rounded,
+                                    color: Colors.white),
+                              ),
+                              title: Text(
+                                element.title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${element.items.length} signs',
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              trailing: const Icon(Icons.chevron_right,
+                                  color: Colors.white54),
+                              onTap: () =>
+                                  setState(() => _openCategory = element.title),
+                            );
+                          }
+                          if (element is _BackRow) {
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 0,
+                              ),
+                              leading: const Icon(Icons.arrow_back,
+                                  color: Color(0xFF3B82F6)),
+                              title: Text(
+                                element.title,
+                                style: const TextStyle(
+                                  color: Color(0xFF3B82F6),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              onTap: () => setState(() => _openCategory = null),
+                            );
+                          }
                           if (element is String) {
                             return Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -330,11 +444,11 @@ class _SignsSheetState extends State<SignsSheet> {
                                 color: const Color(0xFF1E3A8A),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Center(
+                              padding: const EdgeInsets.all(4),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
                                 child: Text(
-                                  display.length == 1
-                                      ? display
-                                      : display.substring(0, 1),
+                                  _badgeText(raw, display),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
