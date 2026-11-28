@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/widgets/info_card.dart';
 
 class SettingsSubPageScaffold extends StatelessWidget {
@@ -103,35 +104,35 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsSubPageScaffold(
-      title: 'About',
+      title: context.tr('About', 'Tungkol Dito'),
       body: ListView(
         padding: const EdgeInsets.all(15),
         children: [
           InfoCard(
-            title: 'The Mission & Vision',
-            content: 'Mission: To empower the deaf and hard-of-hearing community in the Philippines by bridging communication gaps with accessible and accurate AI technology.\nVision: To create a truly inclusive society where sign language is universally understood.',
+            title: context.tr('The Mission & Vision', 'Ang Misyon at Bisyon'),
+            content: context.tr('Mission: To empower the deaf and hard-of-hearing community in the Philippines by bridging communication gaps with accessible and accurate AI technology.\nVision: To create a truly inclusive society where sign language is universally understood.', 'Misyon: Bigyang-lakas ang komunidad ng mga bingi at may kapansanan sa pandinig sa Pilipinas sa pamamagitan ng pagtulay sa agwat ng komunikasyon gamit ang abot-kaya at tumpak na AI technology.\nBisyon: Makabuo ng tunay na inklusibong lipunan kung saan nauunawaan ng lahat ang sign language.'),
             icon: Icons.lightbulb_outline,
             actions: const [Icon(Icons.track_changes_rounded, color: Colors.grey, size: 20)],
           ),
           InfoCard(
-            title: 'Key Features',
-            content: '• Real-time FSL to Text/Voice Translation\n• Text-to-FSL Conversion',
+            title: context.tr('Key Features', 'Mga Pangunahing Feature'),
+            content: context.tr('• Real-time FSL to Text/Voice Translation\n• Static signs (letters and numbers 1–9)\n• Motion signs (words, phrases, numbers 10–29, J, Z, Ñ)\n• Text-to-FSL Conversion\n• Works offline on the device', '• Real-time na pagsasalin ng FSL sa Text/Boses\n• Static signs (mga letra at numerong 1–9)\n• Motion signs (mga salita, parirala, numerong 10–29, J, Z, Ñ)\n• Text-to-FSL na pagsasalin\n• Gumagana kahit offline sa device'),
             icon: Icons.featured_play_list_outlined,
           ),
           InfoCard(
-            title: 'About the AI Model',
-            content: 'Powered by a state-of-the-art Deep Neural Network, fine-tuned specifically on Filipino Sign Language data for high precision.',
+            title: context.tr('About the AI Model', 'Tungkol sa AI Model'),
+            content: context.tr('SALINKAMAY uses MediaPipe to track hand landmarks from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 112 moving signs from a short clip of hand movement.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang hand landmarks mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 112 sign na may galaw mula sa maikling clip ng galaw ng kamay.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.'),
             icon: Icons.psychology_outlined,
             actions: const [Icon(Icons.memory_rounded, color: Colors.grey, size: 20)],
           ),
           InfoCard(
-            title: 'Technical Information',
-            content: 'Development Framework: Flutter\nModel Type: Convolutional Neural Network\nDatasets: FSL Corpus\nVersion: 1.0',
+            title: context.tr('Technical Information', 'Teknikal na Impormasyon'),
+            content: 'Development Framework: Flutter + Kotlin (Android)\nHand Tracking: MediaPipe Hand Landmarker\nModels: Dense Neural Network (static), 1D Convolutional Neural Network (motion)\nRuntime: TensorFlow Lite (on-device)\nDataset: Team SALINKAMAY FSL recordings\nVersion: 1.0',
             icon: Icons.settings_ethernet,
           ),
           InfoCard(
-            title: 'Project & Organization',
-            content: 'A collaborative project by Team SALINKAMAY at the Southern Luzon State University (SLSU).',
+            title: context.tr('Project & Organization', 'Proyekto at Organisasyon'),
+            content: context.tr('A collaborative project by Team SALINKAMAY at the Southern Luzon State University (SLSU).', 'Isang sama-samang proyekto ng Team SALINKAMAY sa Southern Luzon State University (SLSU).'),
             icon: Icons.business_outlined,
             actions: [
               Image.asset('assets/images/logo2.png', width: 40, height: 40),
@@ -152,7 +153,7 @@ class DevelopersPage extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SettingsSubPageScaffold(
-      title: 'Developers',
+      title: context.tr('Developers', 'Mga Developer'),
       body: ListView(
         padding: const EdgeInsets.all(15),
         children: [
@@ -165,11 +166,81 @@ class DevelopersPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 15),
-          _buildDeveloperCard(context, 'John Lloyd Satira', 'Lead Developer', 'BSIT CPT SLSU GUMACA', 'assets/images/john lloyd.png', Icons.code_rounded),
-          _buildDeveloperCard(context, 'V-jay Carandang', 'Developer, UI/UX Support', 'BSIT CPT SLSU GUMACA', 'assets/images/v-jay.png', Icons.touch_app_rounded),
-          _buildDeveloperCard(context, 'Ferdinand Sunga', 'Developer, FSL Support', 'BSIT CPT SLSU GUMACA', 'assets/images/ferdinand.png', Icons.back_hand_rounded),
+          _buildDeveloperCard(context, 'John Lloyd Satira', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/john lloyd.png', Icons.code_rounded),
+          _buildDeveloperCard(context, 'V-jay Carandang', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/v-jay.png', Icons.touch_app_rounded),
+          _buildDeveloperCard(context, 'Ferdinand Sunga', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/ferdinand.png', Icons.back_hand_rounded),
+          const SizedBox(height: 25),
+          Text(
+            context.tr('Advisers', 'Mga Tagapayo'),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : Colors.black,
+            ),
+          ),
+          const SizedBox(height: 15),
+          _buildAdviserCard(context, 'IAN TITUS F. RAMONES', 'Technical Adviser', 'BSIT CPT Program Chairperson', 'assets/images/ramones.jpg', Icons.engineering_rounded),
+          _buildAdviserCard(context, 'IMELDA A. TANGALIN, DPM, Ph.D.', 'Research Adviser', 'SLSU Gumaca Campus Director', 'assets/images/tangalin.jpg', Icons.menu_book_rounded),
           const SizedBox(height: 20),
-          const Center(child: Text('Last updated: July 20, 2026', style: TextStyle(color: Colors.grey, fontSize: 12))),
+          Center(child: Text(context.tr('Last updated: November 28, 2026', 'Huling update: November 28, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdviserCard(BuildContext context, String name, String role, String position, String imagePath, IconData roleIcon) {
+    const gold = Color(0xFFD4A017);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Colors.green.shade900, Colors.green.shade600],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: gold, width: 2),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 5)),
+        ],
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: gold),
+            child: CircleAvatar(
+              radius: 50,
+              backgroundColor: Colors.white,
+              backgroundImage: AssetImage(imagePath),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(20)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(roleIcon, size: 16, color: Colors.white),
+                const SizedBox(width: 6),
+                Text(role, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            position,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: Colors.white70),
+          ),
         ],
       ),
     );
@@ -255,14 +326,14 @@ class TermsAndConditionsPage extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SettingsSubPageScaffold(
-      title: 'Terms and Conditions',
+      title: context.tr('Terms and Conditions', 'Mga Tuntunin at Kundisyon'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'TERMS AND CONDITIONS',
+              context.tr('TERMS AND CONDITIONS', 'MGA TUNTUNIN AT KUNDISYON'),
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
@@ -270,87 +341,87 @@ class TermsAndConditionsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Effective Date: July 20, 2026\nLast Updated: July 20, 2026',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+            Text(
+              context.tr('Effective Date: July 20, 2026\nLast Updated: November 28, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: November 28, 2026'),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),
             
-            const TermsSectionCard(
-              title: '1. Acceptance of Terms',
-              content: 'By downloading, installing, accessing, or using SALINKAMAY, you agree to comply with these Terms and Conditions. If you do not agree with any part of these terms, please discontinue using the application.',
+            TermsSectionCard(
+              title: context.tr('1. Acceptance of Terms', '1. Pagtanggap sa mga Tuntunin'),
+              content: context.tr('By downloading, installing, accessing, or using SALINKAMAY, you agree to comply with these Terms and Conditions. If you do not agree with any part of these terms, please discontinue using the application.', 'Sa pag-download, pag-install, pag-access, o paggamit ng SALINKAMAY, sumasang-ayon kang sumunod sa mga Tuntunin at Kundisyong ito. Kung hindi ka sang-ayon sa anumang bahagi nito, mangyaring itigil ang paggamit ng application.'),
               icon: Icons.gavel,
             ),
             
-            const TermsSectionCard(
-              title: '2. About SALINKAMAY',
-              content: 'SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation\n• Educational learning resources\n• Offline AI translation features (where applicable)',
+            TermsSectionCard(
+              title: context.tr('2. About SALINKAMAY', '2. Tungkol sa SALINKAMAY'),
+              content: context.tr('SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation\n• Offline, on-device AI translation', 'Ang SALINKAMAY ay isang AI-powered na Filipino Sign Language (FSL) Translator na binuo ng mga mag-aaral ng Southern Luzon State University (SLSU) para sa edukasyon, pananaliksik, at komunikasyon.\n\nIbinibigay ng application ang:\n\n• Real-time na pagkilala ng FSL gamit ang camera ng device\n• Text-to-FSL na pagsasalin\n• Offline na AI translation sa mismong device'),
               icon: Icons.info_outline,
             ),
             
-            const TermsSectionCard(
-              title: '3. Eligibility',
-              content: 'You may use SALINKAMAY if you:\n\n• Are at least 13 years old or have parental guidance.\n• Agree to comply with these Terms.\n• Use the application only for lawful purposes.',
+            TermsSectionCard(
+              title: context.tr('3. Eligibility', '3. Sino ang Maaaring Gumamit'),
+              content: context.tr('You may use SALINKAMAY if you:\n\n• Are at least 13 years old or have parental guidance.\n• Agree to comply with these Terms.\n• Use the application only for lawful purposes.', 'Maaari mong gamitin ang SALINKAMAY kung ikaw ay:\n\n• Hindi bababa sa 13 taong gulang o may gabay ng magulang.\n• Sumasang-ayon na sumunod sa mga Tuntuning ito.\n• Gagamit ng application para lamang sa mga legal na layunin.'),
               icon: Icons.person,
             ),
             
-            const TermsSectionCard(
-              title: '4. User Responsibilities',
-              content: 'Users agree to:\n\n• Use the application responsibly.\n• Not misuse or hack the application.\n• Not reverse engineer or modify the software.\n• Respect other users.\n• Report bugs responsibly.',
+            TermsSectionCard(
+              title: context.tr('4. User Responsibilities', '4. Mga Responsibilidad ng User'),
+              content: context.tr('Users agree to:\n\n• Use the application responsibly.\n• Not misuse or hack the application.\n• Not reverse engineer or modify the software.\n• Respect other users.\n• Report bugs responsibly.', 'Sumasang-ayon ang mga user na:\n\n• Gamitin nang responsable ang application.\n• Hindi aabusuhin o iha-hack ang application.\n• Hindi ire-reverse engineer o babaguhin ang software.\n• Igagalang ang ibang mga user.\n• Mag-uulat ng mga bug nang responsable.'),
               icon: Icons.assignment_turned_in,
             ),
             
-            const TermsSectionCard(
-              title: '5. Intellectual Property',
-              content: 'All software, source code, AI models, designs, graphics, logos, documentation, and application assets belong to Team SALINKAMAY and Southern Luzon State University unless otherwise stated.\n\nNo part of the application may be copied, distributed, reproduced, or modified without written permission.',
+            TermsSectionCard(
+              title: context.tr('5. Intellectual Property', '5. Intellectual Property'),
+              content: context.tr('All software, source code, AI models, designs, graphics, logos, documentation, and application assets belong to Team SALINKAMAY and Southern Luzon State University unless otherwise stated.\n\nNo part of the application may be copied, distributed, reproduced, or modified without written permission.', 'Ang lahat ng software, source code, AI model, disenyo, graphics, logo, dokumentasyon, at asset ng application ay pag-aari ng Team SALINKAMAY at ng Southern Luzon State University maliban kung iba ang nakasaad.\n\nWalang bahagi ng application ang maaaring kopyahin, ipamahagi, i-reproduce, o baguhin nang walang nakasulat na pahintulot.'),
               icon: Icons.copyright,
             ),
             
-            const TermsSectionCard(
-              title: '6. Privacy',
-              content: 'SALINKAMAY respects your privacy.\n\nThe application:\n\n• Does not collect unnecessary personal information.\n• Processes translations locally whenever possible.\n• Does not sell user information.\n• Stores only required preferences.',
+            TermsSectionCard(
+              title: context.tr('6. Privacy', '6. Privacy'),
+              content: context.tr('SALINKAMAY respects your privacy.\n\nThe application:\n\n• Does not collect unnecessary personal information.\n• Processes translations locally whenever possible.\n• Does not sell user information.\n• Stores only required preferences.', 'Iginagalang ng SALINKAMAY ang iyong privacy.\n\nAng application ay:\n\n• Hindi nangongolekta ng hindi kailangang personal na impormasyon.\n• Pinoproseso ang mga pagsasalin sa mismong device hangga\'t maaari.\n• Hindi nagbebenta ng impormasyon ng user.\n• Nag-iimbak lamang ng mga kinakailangang setting.'),
               icon: Icons.privacy_tip,
             ),
             
-            const TermsSectionCard(
-              title: '7. AI Translation Disclaimer',
-              content: 'SALINKAMAY uses Artificial Intelligence to recognize Filipino Sign Language.\n\nAlthough every effort has been made to improve accuracy, translations may not always be 100% correct.\n\nUsers should verify important communications when necessary.\n\nThe application must not be used as a replacement for professional interpreters in medical, legal, emergency, or life-critical situations.',
+            TermsSectionCard(
+              title: context.tr('7. AI Translation Disclaimer', '7. Paalala Tungkol sa AI Translation'),
+              content: context.tr('SALINKAMAY uses Artificial Intelligence to recognize Filipino Sign Language.\n\nAlthough every effort has been made to improve accuracy, translations may not always be 100% correct.\n\nUsers should verify important communications when necessary.\n\nThe application must not be used as a replacement for professional interpreters in medical, legal, emergency, or life-critical situations.', 'Gumagamit ang SALINKAMAY ng Artificial Intelligence para makilala ang Filipino Sign Language.\n\nBagama\'t ginagawa ang lahat para mapabuti ang katumpakan, maaaring hindi palaging 100% tama ang mga pagsasalin.\n\nDapat i-verify ng mga user ang mahahalagang komunikasyon kung kinakailangan.\n\nHindi dapat gamitin ang application bilang kapalit ng mga propesyonal na interpreter sa mga sitwasyong medikal, legal, emergency, o may kinalaman sa buhay.'),
               icon: Icons.psychology,
             ),
             
-            const TermsSectionCard(
-              title: '8. Limitation of Liability',
-              content: 'Team SALINKAMAY and Southern Luzon State University shall not be liable for:\n\n• Incorrect translations\n• Data loss\n• Device incompatibility\n• Application interruptions\n• Damages resulting from misuse\n\nUse of this application is at your own risk.',
+            TermsSectionCard(
+              title: context.tr('8. Limitation of Liability', '8. Limitasyon ng Pananagutan'),
+              content: context.tr('Team SALINKAMAY and Southern Luzon State University shall not be liable for:\n\n• Incorrect translations\n• Data loss\n• Device incompatibility\n• Application interruptions\n• Damages resulting from misuse\n\nUse of this application is at your own risk.', 'Ang Team SALINKAMAY at ang Southern Luzon State University ay hindi mananagot para sa:\n\n• Maling pagsasalin\n• Pagkawala ng data\n• Hindi pagkakatugma sa device\n• Pagkaantala ng application\n• Pinsalang dulot ng maling paggamit\n\nAng paggamit ng application na ito ay sa iyong sariling panganib.'),
               icon: Icons.warning_amber,
             ),
             
-            const TermsSectionCard(
-              title: '9. Updates',
-              content: 'These Terms and Conditions may be updated periodically.\n\nContinued use of SALINKAMAY after updates means you accept the revised Terms.',
+            TermsSectionCard(
+              title: context.tr('9. Updates', '9. Mga Update'),
+              content: context.tr('These Terms and Conditions may be updated periodically.\n\nContinued use of SALINKAMAY after updates means you accept the revised Terms.', 'Maaaring i-update paminsan-minsan ang mga Tuntunin at Kundisyong ito.\n\nAng patuloy na paggamit ng SALINKAMAY pagkatapos ng mga update ay nangangahulugang tinatanggap mo ang binagong Tuntunin.'),
               icon: Icons.system_update,
             ),
             
-            const TermsSectionCard(
-              title: '10. Termination',
-              content: 'We reserve the right to suspend or terminate access if these Terms and Conditions are violated.',
+            TermsSectionCard(
+              title: context.tr('10. Termination', '10. Pagtatapos ng Access'),
+              content: context.tr('We reserve the right to suspend or terminate access if these Terms and Conditions are violated.', 'May karapatan kaming suspindihin o tapusin ang access kung malalabag ang mga Tuntunin at Kundisyong ito.'),
               icon: Icons.block,
             ),
             
-            const TermsSectionCard(
-              title: '11. Governing Law',
-              content: 'These Terms and Conditions are governed by the laws of the Republic of the Philippines.',
+            TermsSectionCard(
+              title: context.tr('11. Governing Law', '11. Batas na Sumasaklaw'),
+              content: context.tr('These Terms and Conditions are governed by the laws of the Republic of the Philippines.', 'Ang mga Tuntunin at Kundisyong ito ay sakop ng mga batas ng Republika ng Pilipinas.'),
               icon: Icons.balance,
             ),
             
-            const TermsSectionCard(
-              title: '12. Contact Information',
-              content: 'For questions regarding these Terms and Conditions, contact:\n\nTeam SALINKAMAY\nSouthern Luzon State University – Gumaca Campus\n\nEmail: salinkamay@gmail.com\nPhone: +63 950 343 1696',
+            TermsSectionCard(
+              title: context.tr('12. Contact Information', '12. Impormasyon sa Pakikipag-ugnayan'),
+              content: context.tr('For questions regarding these Terms and Conditions, contact:\n\nTeam SALINKAMAY\nSouthern Luzon State University – Gumaca Campus\n\nEmail: salinkamay@gmail.com\nPhone: +63 950 343 1696', 'Para sa mga tanong tungkol sa mga Tuntunin at Kundisyong ito, makipag-ugnayan sa:\n\nTeam SALINKAMAY\nSouthern Luzon State University – Gumaca Campus\n\nEmail: salinkamay@gmail.com\nTelepono: +63 950 343 1696'),
               icon: Icons.contact_mail,
             ),
             
-            const TermsSectionCard(
-              title: '13. Acknowledgment',
-              content: 'By using SALINKAMAY, you acknowledge that you have read, understood, and agreed to these Terms and Conditions.\n\nYou also understand that SALINKAMAY is an educational AI-assisted Filipino Sign Language translator and should not replace professional interpreters in critical situations.',
+            TermsSectionCard(
+              title: context.tr('13. Acknowledgment', '13. Pagkilala'),
+              content: context.tr('By using SALINKAMAY, you acknowledge that you have read, understood, and agreed to these Terms and Conditions.\n\nYou also understand that SALINKAMAY is an educational AI-assisted Filipino Sign Language translator and should not replace professional interpreters in critical situations.', 'Sa paggamit ng SALINKAMAY, kinikilala mong nabasa, naunawaan, at sinang-ayunan mo ang mga Tuntunin at Kundisyong ito.\n\nNauunawaan mo rin na ang SALINKAMAY ay isang pang-edukasyong AI-assisted na Filipino Sign Language translator at hindi dapat ipalit sa mga propesyonal na interpreter sa mga kritikal na sitwasyon.'),
               icon: Icons.check_circle,
             ),
             
@@ -375,23 +446,23 @@ class ContactUsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsSubPageScaffold(
-      title: 'Contact Us',
+      title: context.tr('Contact Us', 'Makipag-ugnayan sa Amin'),
       body: ListView(
         padding: const EdgeInsets.all(15),
         children: [
           _buildContactCard(
             context,
-            'Primary Contacts',
+            context.tr('Primary Contacts', 'Pangunahing Contact'),
             [
-              'Phone: +63 950 343 1696',
-              'Phone: +63 976 674 7902',
+              '${context.tr('Phone', 'Telepono')}: +63 950 343 1696',
+              '${context.tr('Phone', 'Telepono')}: +63 976 674 7902',
               'Email: salinkamay@gmail.com',
             ],
             icon: Icons.contact_phone,
           ),
           _buildContactCard(
             context,
-            'Our Location',
+            context.tr('Our Location', 'Aming Lokasyon'),
             [
               'Southern Luzon State University',
               'Gumaca Campus',
@@ -431,8 +502,8 @@ class ContactUsPage extends StatelessWidget {
           ),
           _buildContactCard(
             context,
-            'Connect with Us',
-            ['SALINKAMAY Official', 'Like and Follow'],
+            context.tr('Connect with Us', 'Kumonekta sa Amin'),
+            ['SALINKAMAY Official', context.tr('Like and Follow', 'I-like at i-follow')],
             icon: Icons.facebook,
           ),
           const SizedBox(height: 30),

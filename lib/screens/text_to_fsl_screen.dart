@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:video_player/video_player.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
@@ -571,13 +572,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? _darkBg : Colors.white,
       resizeToAvoidBottomInset: true,
       appBar: AppHeader(
         title: 'Text to FSL',
         subtitle: 'Filipino Sign Language',
-        gradient: AppTheme.blueGradient,
+        gradient: isDark ? AppTheme.darkGradient : AppTheme.blueGradient,
         onBack: () {
           if (Navigator.canPop(context)) {
             Navigator.pop(context);
@@ -654,9 +656,12 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                   Container(
                     height: 56,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD9D9D9),
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFD9D9D9),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.black, width: 1.5),
+                      border: Border.all(
+                        color: isDark ? AppTheme.accentBlue : Colors.black,
+                        width: 1.5,
+                      ),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     alignment: Alignment.centerLeft,
@@ -668,14 +673,15 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                             value.isNotEmpty ? value : _textController.text;
                         _playSequence(textToPlay);
                       },
-                      style: const TextStyle(
-                        color: Colors.black,
+                      cursorColor: isDark ? AppTheme.accentBlue : null,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black,
                         fontSize: 18,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Type here',
+                      decoration: InputDecoration(
+                        hintText: context.tr('Type here', 'Mag-type dito'),
                         hintStyle: TextStyle(
-                          color: Colors.black87,
+                          color: isDark ? Colors.white54 : Colors.black87,
                           fontSize: 18,
                         ),
                         border: InputBorder.none,
@@ -699,6 +705,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     required Widget child,
     required VoidCallback onPressed,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: label,
       button: true,
@@ -711,9 +718,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFF16469D),
+              color: isDark ? AppTheme.accentBlue : const Color(0xFF16469D),
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black, width: 1.5),
+              border: Border.all(color: isDark ? Colors.white24 : Colors.black, width: 1.5),
             ),
             alignment: Alignment.center,
             child: child,
@@ -743,18 +750,54 @@ class AvatarArea extends StatelessWidget {
         : (idleController != null && idleController!.value.isInitialized)
             ? idleController
             : null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Widget media = c != null
+        ? AspectRatio(
+            aspectRatio: c.value.aspectRatio,
+            child: VideoPlayer(c),
+          )
+        : Image.asset(
+            'assets/images/avatar.png',
+            fit: BoxFit.contain,
+          );
+
+    if (!isDark) {
+      return Container(
+        color: Colors.white,
+        alignment: Alignment.center,
+        child: media,
+      );
+    }
+
+    // Dark mode: show the white video as a rounded "stage" card instead of a hard-edged box.
+    // Bottom padding keeps the card above the text box.
     return Container(
-      color: Colors.white,
+      color: _darkBg,
       alignment: Alignment.center,
-      child: c != null
-          ? AspectRatio(
-              aspectRatio: c.value.aspectRatio,
-              child: VideoPlayer(c),
-            )
-          : Image.asset(
-              'assets/images/avatar.png',
-              fit: BoxFit.contain,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: AppTheme.accentBlue.withValues(alpha: 0.6),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.accentBlue.withValues(alpha: 0.25),
+              blurRadius: 24,
+              spreadRadius: 1,
             ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(27),
+          child: media,
+        ),
+      ),
     );
   }
 }
+
+const Color _darkBg = Color(0xFF0F172A);

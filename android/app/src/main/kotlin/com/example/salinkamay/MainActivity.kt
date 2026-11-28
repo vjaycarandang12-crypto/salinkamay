@@ -970,14 +970,16 @@ class MainActivity : FlutterActivity() {
                 ::cameraButtonsContainer.isInitialized && ::timerText.isInitialized) {
                 val margin16 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
                 val margin88 = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 88f, resources.displayMetrics).toInt()
-                val labelHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 72f, resources.displayMetrics).toInt()
+                val labelHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
+                val topInset = statusBarHeightPx()
+                val labelTop = topInset + TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 60f, resources.displayMetrics).toInt()
 
                 if (mode == "record") {
                     val labelParams = labelInput.layoutParams as FrameLayout.LayoutParams
                     labelParams.width = FrameLayout.LayoutParams.MATCH_PARENT
                     labelParams.height = labelHeight
-                    labelParams.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                    labelParams.setMargins(margin16, 0, margin88, 0)
+                    labelParams.gravity = Gravity.TOP or Gravity.START
+                    labelParams.setMargins(margin16, labelTop, margin88, 0)
                     labelInput.layoutParams = labelParams
                     labelInput.visibility = View.VISIBLE
 
@@ -987,7 +989,7 @@ class MainActivity : FlutterActivity() {
                     if (::recordHandChip.isInitialized) {
                         val chipParams = recordHandChip.layoutParams as FrameLayout.LayoutParams
                         chipParams.gravity = Gravity.TOP or Gravity.START
-                        chipParams.setMargins(margin16, margin16, 0, 0)
+                        chipParams.setMargins(margin16, topInset + margin16, 0, 0)
                         recordHandChip.layoutParams = chipParams
                         recordHandChip.visibility = View.VISIBLE
                     }
@@ -1000,7 +1002,7 @@ class MainActivity : FlutterActivity() {
                     
                     if (::flashButton.isInitialized) flashButton.visibility = View.VISIBLE
                     if (::datasetButton.isInitialized) datasetButton.visibility = View.VISIBLE
-                    if (::faceButton.isInitialized) faceButton.visibility = View.VISIBLE
+                    if (::faceButton.isInitialized) faceButton.visibility = View.GONE // FACE button hidden
                     if (::importButton.isInitialized) importButton.visibility = View.VISIBLE
                     if (::timerButton.isInitialized) timerButton.visibility = View.VISIBLE
                     if (::clipButton.isInitialized) clipButton.visibility = View.VISIBLE
@@ -1080,14 +1082,16 @@ class MainActivity : FlutterActivity() {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 setMargins(labelMarginLeftPx, 0, labelMarginRightPx, 0)
             }
-            hint = "Enter Sign Label"
-            setHintTextColor(0xAAFFFFFF.toInt())
+            hint = "Enter sign label"
+            setHintTextColor(0x99FFFFFF.toInt())
             setTextColor(Color.WHITE)
-            textSize = 26f
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(0x66000000)
+                setColor(0xB30F172A.toInt())
                 cornerRadius = cornerRadius24Px
+                setStroke(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1.5f, resources.displayMetrics).toInt(), 0x993B82F6.toInt())
             }
             setPadding(horizontalPaddingPx, 0, horizontalPaddingPx, 0)
             setSingleLine(true)
@@ -1118,6 +1122,7 @@ class MainActivity : FlutterActivity() {
             setTextColor(Color.WHITE)
             textSize = 24f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(12f, 0f, 2f, Color.BLACK)
             visibility = View.GONE
         }
         cameraContainer.addView(timerText)
@@ -1149,12 +1154,14 @@ class MainActivity : FlutterActivity() {
             )
             text = "No Hand"
             setTextColor(Color.WHITE)
-            textSize = 12f
+            textSize = 13f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             background = GradientDrawable().apply {
                 setColor(0xCCEF4444.toInt())
                 cornerRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics)
+                setStroke(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1f, resources.displayMetrics).toInt(), 0x55FFFFFF)
             }
+            elevation = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, resources.displayMetrics)
             visibility = View.GONE
         }
         cameraContainer.addView(recordHandChip)
@@ -1352,10 +1359,7 @@ class MainActivity : FlutterActivity() {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x66000000)
-            }
+            background = circleButtonBg(0x66000000)
             val resId = resources.getIdentifier("ic_flash", "drawable", packageName)
             if (resId != 0) setImageResource(resId)
             setOnClickListener { toggleFlash() }
@@ -1367,10 +1371,7 @@ class MainActivity : FlutterActivity() {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x66000000)
-            }
+            background = circleButtonBg(0x66000000)
             text = "DATA"
             setOnClickListener { openDatasetManager() }
             visibility = View.GONE
@@ -1382,10 +1383,7 @@ class MainActivity : FlutterActivity() {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
+            background = circleButtonBg(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
             text = "FACE"
             setOnClickListener { toggleFaceMode() }
             visibility = View.GONE
@@ -1397,10 +1395,7 @@ class MainActivity : FlutterActivity() {
             textSize = 10f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isVideoImportActive) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
+            background = circleButtonBg(if (isVideoImportActive) 0xFF2B6BFF.toInt() else 0x66000000)
             text = "IMPORT"
             setOnClickListener { toggleVideoImport() }
             visibility = View.GONE
@@ -1412,10 +1407,7 @@ class MainActivity : FlutterActivity() {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x66000000)
-            }
+            background = circleButtonBg(0x66000000)
             text = "OFF"
             setOnClickListener { cycleTimerOption() }
             visibility = View.GONE
@@ -1427,10 +1419,7 @@ class MainActivity : FlutterActivity() {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
+            background = circleButtonBg(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
             text = "CLIP"
             setOnClickListener { toggleClipMode() }
             visibility = View.GONE
@@ -1442,10 +1431,7 @@ class MainActivity : FlutterActivity() {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
+            background = circleButtonBg(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
             text = "2H"
             setOnClickListener { toggleTwoHandsMode() }
             visibility = View.GONE
@@ -1455,10 +1441,7 @@ class MainActivity : FlutterActivity() {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isSkeletonVisible) 0xFF2B6BFF.toInt() else 0x66000000)
-            }
+            background = circleButtonBg(if (isSkeletonVisible) 0xFF2B6BFF.toInt() else 0x66000000)
             val resId = resources.getIdentifier(if (isSkeletonVisible) "ic_eye_open" else "ic_eye_closed", "drawable", packageName)
             if (resId != 0) setImageResource(resId)
             setOnClickListener { toggleSkeleton() }
@@ -1468,10 +1451,7 @@ class MainActivity : FlutterActivity() {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(buttonPadding, buttonPadding, buttonPadding, buttonPadding)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF2B6BFF.toInt())
-            }
+            background = circleButtonBg(0xFF2B6BFF.toInt())
             val resId = resources.getIdentifier("ic_power", "drawable", packageName)
             if (resId != 0) setImageResource(resId)
             setOnClickListener { toggleCameraActiveState() }
@@ -1493,10 +1473,7 @@ class MainActivity : FlutterActivity() {
         isClipMode = !isClipMode
         runOnUiThread {
             if (::clipButton.isInitialized) {
-                clipButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                clipButton.background = circleButtonBg(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
         val status = if (isClipMode) "ON" else "OFF"
@@ -1507,10 +1484,7 @@ class MainActivity : FlutterActivity() {
         isTwoHandsMode = !isTwoHandsMode
         runOnUiThread {
             if (::twoHandsButton.isInitialized) {
-                twoHandsButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                twoHandsButton.background = circleButtonBg(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
         val status = if (isTwoHandsMode) "ON" else "OFF"
@@ -1521,10 +1495,7 @@ class MainActivity : FlutterActivity() {
         isFaceMode = !isFaceMode
         runOnUiThread {
             if (::faceButton.isInitialized) {
-                faceButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                faceButton.background = circleButtonBg(if (isFaceMode) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
         val status = if (isFaceMode) "ON" else "OFF"
@@ -1565,10 +1536,7 @@ class MainActivity : FlutterActivity() {
 
         runOnUiThread {
             if (::importButton.isInitialized) {
-                importButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xFF2B6BFF.toInt())
-                }
+                importButton.background = circleButtonBg(0xFF2B6BFF.toInt())
             }
             viewFinder.visibility = View.INVISIBLE
 
@@ -1734,10 +1702,7 @@ class MainActivity : FlutterActivity() {
             viewFinder.visibility = View.VISIBLE
 
             if (::importButton.isInitialized) {
-                importButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x66000000)
-                }
+                importButton.background = circleButtonBg(0x66000000)
             }
             if (isCameraEnabled) {
                 startCamera(useTexture = (currentMode == "translate"))
@@ -1758,10 +1723,7 @@ class MainActivity : FlutterActivity() {
         }
         runOnUiThread {
             if (::flashButton.isInitialized) {
-                flashButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isFlashOn) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                flashButton.background = circleButtonBg(if (isFlashOn) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
     }
@@ -1772,10 +1734,7 @@ class MainActivity : FlutterActivity() {
         handOverlay.isSkeletonVisible = isSkeletonVisible
         runOnUiThread {
             if (::skeletonButton.isInitialized) {
-                skeletonButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isSkeletonVisible) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                skeletonButton.background = circleButtonBg(if (isSkeletonVisible) 0xFF2B6BFF.toInt() else 0x66000000)
                 val resId = resources.getIdentifier(if (isSkeletonVisible) "ic_eye_open" else "ic_eye_closed", "drawable", packageName)
                 if (resId != 0) skeletonButton.setImageResource(resId)
             }
@@ -1799,10 +1758,7 @@ class MainActivity : FlutterActivity() {
                     if (::datasetButton.isInitialized) datasetButton.alpha = 1.0f
                     flashButton.isEnabled = true; skeletonButton.isEnabled = true
                     if (::datasetButton.isInitialized) datasetButton.isEnabled = true
-                    powerButton.background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(0xFF2B6BFF.toInt())
-                    }
+                    powerButton.background = circleButtonBg(0xFF2B6BFF.toInt())
                 }
             } else {
                 stopCamera()
@@ -1816,10 +1772,7 @@ class MainActivity : FlutterActivity() {
                     if (::datasetButton.isInitialized) datasetButton.alpha = 0.5f
                     flashButton.isEnabled = false; skeletonButton.isEnabled = false
                     if (::datasetButton.isInitialized) datasetButton.isEnabled = false
-                    powerButton.background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(0x66000000)
-                    }
+                    powerButton.background = circleButtonBg(0x66000000)
                 }
             }
         }
@@ -1880,10 +1833,7 @@ class MainActivity : FlutterActivity() {
             if (::timerButton.isInitialized) {
                 val label = if (seconds == 0) "OFF" else "${seconds}s"
                 timerButton.text = label
-                timerButton.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (seconds > 0) 0xFF2B6BFF.toInt() else 0x66000000)
-                }
+                timerButton.background = circleButtonBg(if (seconds > 0) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
         val toastMsg = if (seconds == 0) "Timer: OFF" else "Timer: ${seconds}s"
@@ -2333,13 +2283,36 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // Round side-button background: blue when active, dark navy glass when not, thin white ring
+    private fun circleButtonBg(color: Int): GradientDrawable {
+        val active = color != 0x66000000
+        val dp = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (active) 0xFF2B6BFF.toInt() else 0x990F172A.toInt())
+            setStroke((1.5f * dp).toInt(), if (active) 0xB3FFFFFF.toInt() else 0x55FFFFFF)
+        }
+    }
+
+    private fun statusBarHeightPx(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
+    }
+
     private fun updateRecordButtonUI() {
         if (!::recordButton.isInitialized) return
+        val ring = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6f, resources.displayMetrics).toInt()
         recordButton.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            if (isRecording) setColor(0xFFFF0000.toInt()) 
-            else { setColor(0x00000000); setStroke(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, resources.displayMetrics).toInt(), 0xFFFF0000.toInt()) }
+            if (isRecording) {
+                setColor(0xFFB91C1C.toInt())
+                setStroke(ring, 0xFFEF4444.toInt())
+            } else {
+                setColor(0xFFEF4444.toInt())
+                setStroke(ring, Color.WHITE)
+            }
         }
+        recordButton.elevation = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6f, resources.displayMetrics)
     }
 
     private fun allPermissionsGranted() = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED

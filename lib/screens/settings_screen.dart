@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/screens/settings_subpages.dart';
 
@@ -11,6 +12,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = themeProvider.isDarkMode;
+    final languageProvider = Provider.of<LanguageProvider>(context);
 
     return Scaffold(
       appBar: PreferredSize(
@@ -24,10 +26,10 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           child: AppBar(
-            title: const Column(
+            title: Column(
               children: [
-                Text('Settings', style: TextStyle(fontWeight: FontWeight.bold)),
-                Text('Manage your application', style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal)),
+                const Text('Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(context.tr('Manage your application', 'Ayusin ang iyong app'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal)),
               ],
             ),
             leading: IconButton(
@@ -55,10 +57,34 @@ class SettingsScreen extends StatelessWidget {
                   color: isDark ? Colors.amber : AppTheme.primaryBlue,
                 ),
                 title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
+                subtitle: Text(isDark
+                    ? context.tr('Switch to Light Mode', 'Lumipat sa Light Mode')
+                    : context.tr('Switch to Dark Mode', 'Lumipat sa Dark Mode')),
                 value: isDark,
                 onChanged: (value) => themeProvider.toggleTheme(),
                 activeColor: AppTheme.accentBlue,
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // Language Card (user interface only)
+            _buildSettingsCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ListTile(
+                  leading: Icon(Icons.translate_rounded, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
+                  title: Text(context.tr('Language', 'Wika'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        _buildLanguageChip('English', !languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(false)),
+                        _buildLanguageChip('Tagalog', languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(true)),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 15),
@@ -70,8 +96,8 @@ class SettingsScreen extends StatelessWidget {
                   backgroundColor: Colors.transparent,
                   child: Image.asset('assets/images/logo2.png'),
                 ),
-                title: const Text('About SALINKAMAY', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Version 1.0'),
+                title: Text(context.tr('About SALINKAMAY', 'Tungkol sa SALINKAMAY'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(context.tr('Version 1.0', 'Bersyon 1.0')),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage())),
               ),
@@ -82,9 +108,9 @@ class SettingsScreen extends StatelessWidget {
             _buildSettingsCard(
               child: Column(
                 children: [
-                  _buildListTile(context, 'Developers', Icons.people_outline, const DevelopersPage(), subtitle: 'Team SALINKAMAY, SLSU'),
+                  _buildListTile(context, context.tr('Developers', 'Mga Developer'), Icons.people_outline, const DevelopersPage(), subtitle: 'Team SALINKAMAY, SLSU'),
                   const Divider(height: 1),
-                  _buildListTile(context, 'Terms and Conditions', Icons.description_outlined, const TermsAndConditionsPage()),
+                  _buildListTile(context, context.tr('Terms and Conditions', 'Mga Tuntunin at Kundisyon'), Icons.description_outlined, const TermsAndConditionsPage()),
                 ],
               ),
             ),
@@ -92,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
 
             // Contact Us Card
             _buildSettingsCard(
-              child: _buildListTile(context, 'Contact Us', Icons.contact_support_outlined, const ContactUsPage()),
+              child: _buildListTile(context, context.tr('Contact Us', 'Makipag-ugnayan sa Amin'), Icons.contact_support_outlined, const ContactUsPage()),
             ),
             
             const SizedBox(height: 30),
@@ -115,7 +141,7 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Container(height: 2, width: 100, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
             const SizedBox(height: 20),
-            const Text('Version 1.0\nLast Updated: July 20, 2026', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
+            Text(context.tr('Version 1.0\nLast Updated: November 28, 2026', 'Bersyon 1.0\nHuling Update: November 28, 2026'), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
             const SizedBox(height: 20),
             
             // SLSU Logo placeholder
@@ -137,6 +163,21 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: CustomBottomNav(currentIndex: 3),
+    );
+  }
+
+  Widget _buildLanguageChip(String label, bool selected, bool isDark, VoidCallback onTap) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      selectedColor: AppTheme.accentBlue,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: selected ? Colors.white : (isDark ? Colors.white70 : AppTheme.primaryBlue),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
   }
 

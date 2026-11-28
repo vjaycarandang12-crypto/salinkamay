@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 
 class FaceOverlay extends StatelessWidget {
   final bool showSkeleton;
@@ -32,7 +33,8 @@ class FaceOverlay extends StatelessWidget {
         painter: FaceOverlayPainter(
           showSkeleton: showSkeleton,
           facePoints: facePoints,
-          expression: expression,
+          // Label text only; shown in Tagalog when Tagalog mode is on
+          expression: context.tr(expression, const {'Happy': 'Masaya', 'Neutral': 'Normal', 'Questioning': 'Nagtatanong', 'Negative': 'Negatibo'}[expression] ?? expression),
           fadeOpacity: fadeOpacity,
           mirror: mirror,
         ),

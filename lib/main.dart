@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/screens/camera_translator_screen.dart';
 import 'package:salinkamay/screens/dataset_collector_screen.dart';
 import 'package:salinkamay/screens/splash_screen.dart';
@@ -16,12 +17,14 @@ void main() async {
   
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? false;
+  final isTagalog = prefs.getBool('isTagalog') ?? true; // Tagalog on first open
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider(isDarkMode: isDarkMode)),
         ChangeNotifierProvider(create: (_) => TimerController()),
+        ChangeNotifierProvider(create: (_) => LanguageProvider(isTagalog: isTagalog)),
       ],
       child: const SalinkamayApp(),
     ),

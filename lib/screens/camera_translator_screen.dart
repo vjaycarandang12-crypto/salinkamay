@@ -2,10 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:provider/provider.dart';
+import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Tuning values
@@ -23,8 +26,54 @@ const ambiguousGroups = [
 const Map<String, String> displayNames = {
   'TAPOSNA': 'TAPOS NA',
   'INGATKA': 'INGAT KA',
+  'ALAMKO': 'ALAM KO',
+  'ANONGGINAGAWAMO': 'ANONG GINAGAWA MO',
+  'ANONGPANGALANMO': 'ANONG PANGALAN MO',
+  'DALAWANGBUWAN': 'DALAWANG BUWAN',
+  'DALAWANGLINGGO': 'DALAWANG LINGGO',
+  'DALAWANGTAON': 'DALAWANG TAON',
+  'GUSTOMOKUMAIN': 'GUSTO MO KUMAIN',
+  'GUTOMAKO': 'GUTOM AKO',
+  'HINDIKOALAM': 'HINDI KO ALAM',
+  'HINDIKONAIINTINDIHAN': 'HINDI KO NAIINTINDIHAN',
+  'ISANGBUWAN': 'ISANG BUWAN',
+  'ISANGLINGGO': 'ISANG LINGGO',
+  'ISANGTAON': 'ISANG TAON',
+  'KAMUSTAKA': 'KAMUSTA KA',
+  'MABUTIAKO': 'MABUTI AKO',
+  'MABUTINAMAN': 'MABUTI NAMAN',
+  'MAGANDANGARAW': 'MAGANDANG ARAW',
+  'MAGANDANGGABI': 'MAGANDANG GABI',
+  'MAGANDANGHAPON': 'MAGANDANG HAPON',
+  'MAGANDANGTANGHALI': 'MAGANDANG TANGHALI',
+  'MAHUSAYAKO': 'MAHUSAY AKO',
+  'MASAYAAKONGMAKILALAKA': 'MASAYA AKONG MAKILALA KA',
+  'NAIINTINDIHANKO': 'NAIINTINDIHAN KO',
+  'PASENSYAKANA': 'PASENSYA KA NA',
+  'TATLONGBUWAN': 'TATLONG BUWAN',
+  'TATLONGTAON': 'TATLONG TAON',
+  'UMINOMNANGTUBIG': 'UMINOM NANG TUBIG',
+  'UUWINAAKO': 'UUWI NA AKO',
 };
-String displayLabel(String l) => displayNames[l] ?? l;
+// Number signs are shown (and spoken) as Tagalog words, e.g. 27 -> DALAWAMPU'T PITO
+const List<String> _tagalogOnes = [
+  '', 'ISA', 'DALAWA', 'TATLO', 'APAT', 'LIMA', 'ANIM', 'PITO', 'WALO', 'SIYAM',
+];
+const Map<int, String> _tagalogTeens = {
+  10: 'SAMPU', 11: 'LABING-ISA', 12: 'LABINDALAWA', 13: 'LABINTATLO',
+  14: 'LABING-APAT', 15: 'LABINLIMA', 16: 'LABING-ANIM', 17: 'LABIMPITO',
+  18: 'LABINGWALO', 19: 'LABINSIYAM',
+};
+
+String? _tagalogNumber(String l) {
+  final n = int.tryParse(l.trim());
+  if (n == null || n < 1 || n > 29) return null;
+  if (n < 10) return _tagalogOnes[n];
+  if (n < 20) return _tagalogTeens[n];
+  return n == 20 ? 'DALAWAMPU' : "DALAWAMPU'T ${_tagalogOnes[n - 20]}";
+}
+
+String displayLabel(String l) => _tagalogNumber(l) ?? displayNames[l] ?? l;
 
 bool _isWordSign(String text) {
   final clean = text.trim();
@@ -204,6 +253,53 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       if (lastNonEmpty.endsWith("Questioning") && !result.endsWith('?')) {
         result = '$result?';
       }
+    }
+    return result;
+  }
+
+  /// Sentence shown above the chips, e.g. "Kamusta Kamusta 27?"
+  String _sentenceText() {
+    String titleCase(String t) => t
+        .split(' ')
+        .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .join(' ');
+
+    final parts = <String>[];
+    final letters = StringBuffer();
+    void flush() {
+      if (letters.isNotEmpty) {
+        parts.add(letters.toString());
+        letters.clear();
+      }
+    }
+
+    for (final chip in _recognizedWords) {
+      var text = chip;
+      for (final exp in _expressionTl.keys.followedBy(const ['None'])) {
+        if (text.endsWith(exp)) {
+          text = text.substring(0, text.length - exp.length);
+          break;
+        }
+      }
+      text = displayLabel(text);
+      if (text.trim().isEmpty) {
+        flush();
+      } else if (text.length == 1) {
+        letters.write(text.toUpperCase());
+      } else {
+        flush();
+        parts.add(titleCase(text));
+      }
+    }
+    flush();
+
+    var result = parts.join(' ');
+    final lastNonEmpty = _recognizedWords.lastWhere(
+      (c) => c.trim().isNotEmpty,
+      orElse: () => '',
+    );
+    if (result.isNotEmpty && lastNonEmpty.endsWith('Questioning')) {
+      result = '$result?';
     }
     return result;
   }
@@ -422,9 +518,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Select Sign',
-                    style: TextStyle(
+                  Text(
+                    context.tr('Select Sign', 'Pumili ng Sign'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -709,9 +805,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Hand',
-                          style: TextStyle(
+                        Text(
+                          context.tr('Hand', 'Kamay'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -742,9 +838,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Face',
-                          style: TextStyle(
+                        Text(
+                          context.tr('Face', 'Mukha'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -858,16 +954,29 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   // -------------------------------------------------------------- UI
 
+  // Colors for the cards/sheet below the camera, following the app's dark/light mode
+  bool get _isDarkUi => Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+  Color get _cardColor => _isDarkUi ? const Color(0xFF1E293B) : Colors.white;
+  Color get _sheetColor => _isDarkUi ? const Color(0xFF0F172A) : Colors.white;
+  Color get _textColor => _isDarkUi ? Colors.white : const Color(0xFF1E293B);
+  Color get _subTextColor => _isDarkUi ? Colors.white60 : const Color(0xFF64748B);
+  Color get _mutedColor => _isDarkUi ? Colors.white38 : const Color(0xFF94A3B8);
+  Color get _lineColor => _isDarkUi ? Colors.white24 : const Color(0xFFCBD5E1);
+  Color get _faintLineColor => _isDarkUi ? Colors.white12 : const Color(0xFFE2E8F0);
+
   @override
   Widget build(BuildContext context) {
-    const bgColor = Color(0xFF0F172A);
+    final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
+    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5FF);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
       ),
       child: Theme(
-        data: ThemeData.dark().copyWith(scaffoldBackgroundColor: bgColor),
+        data: isDark
+            ? ThemeData.dark().copyWith(scaffoldBackgroundColor: bgColor)
+            : Theme.of(context).copyWith(scaffoldBackgroundColor: bgColor),
         child: Scaffold(
           backgroundColor: bgColor,
           body: OrientationBuilder(
@@ -918,10 +1027,25 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                           child: SizedBox(height: cameraHeight + 20),
                         ),
 
-                        // Opaque dark cards sliding over camera
-                        _buildDetectedSignCard(),
-                        _buildRecognizedWordsCard(),
-                        const SizedBox(height: 100), // bottom nav clearance
+                        // Cards sit on a solid sheet sliding over the camera
+                        Container(
+                          padding: const EdgeInsets.only(top: 6),
+                          decoration: BoxDecoration(
+                            color: _isDarkUi
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF1F5FF),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(24),
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              _buildDetectedSignCard(),
+                              _buildRecognizedWordsCard(),
+                              const SizedBox(height: 100), // bottom nav clearance
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -932,7 +1056,24 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               Positioned(
                 top: 22,
                 right: 27,
-                child: _buildControlButtonsColumn(),
+                child: AnimatedBuilder(
+                  animation: _scrollController,
+                  builder: (context, child) {
+                    final cameraHeight =
+                        (MediaQuery.of(context).size.width - 30) * 4 / 3;
+                    final offset = _scrollController.hasClients
+                        ? _scrollController.offset
+                        : 0.0;
+                    // Sheet top (cameraHeight + 20 - offset) vs. buttons bottom (~22 + 212)
+                    final overlap = offset - (cameraHeight + 20 - 250);
+                    final opacity = (1 - overlap / 60).clamp(0.0, 1.0);
+                    return IgnorePointer(
+                      ignoring: opacity < 0.5,
+                      child: Opacity(opacity: opacity, child: child),
+                    );
+                  },
+                  child: _buildControlButtonsColumn(),
+                ),
               ),
 
               // (d) Fixed bottom navigation bar
@@ -1229,7 +1370,30 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             if (_textureId != null && _isCameraEnabled)
               Texture(textureId: _textureId!)
             else
-              Container(color: Colors.black),
+              Container(
+                color: const Color(0xFF0B1220),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.06),
+                      ),
+                      child: const Icon(Icons.videocam_off_rounded, color: Colors.white38, size: 36),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _isCameraEnabled
+                          ? context.tr('Starting camera…', 'Binubuksan ang camera…')
+                          : context.tr('Camera is off', 'Naka-off ang camera'),
+                      style: const TextStyle(color: Colors.white54, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
 
             // Hand Overlay
             if (_isCameraEnabled)
@@ -1254,7 +1418,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     painter: FaceOverlayPainter(
                       showSkeleton: showSkeleton && _showFace,
                       facePoints: _landmarkFace,
-                      expression: _faceExpression,
+                      expression: context.tr(_faceExpression, _expressionTl[_faceExpression] ?? _faceExpression),
                       fadeOpacity: _faceFadeController.value,
                     ),
                   ),
@@ -1266,29 +1430,32 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               Positioned(
                 top: 12,
                 left: 12,
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 8,
+                    vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2B6BFF),
+                    color: _isHandDetected
+                        ? const Color(0xE616A34A)
+                        : const Color(0x99000000),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white24),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _isHandDetected ? Colors.green : Colors.red,
-                        ),
+                      Icon(
+                        _isHandDetected ? Icons.back_hand_rounded : Icons.do_not_touch_rounded,
+                        size: 14,
+                        color: _isHandDetected ? Colors.white : Colors.redAccent,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Text(
-                        _isHandDetected ? "Hand detected" : "No Hand detected",
+                        _isHandDetected
+                            ? context.tr('Hand detected', 'May nakitang kamay')
+                            : context.tr('No hand detected', 'Walang nakitang kamay'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -1331,6 +1498,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   ],
                 ),
               ),
+
+            // Subtle frame around the preview
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white12, width: 1.5),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -1439,7 +1618,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   void _showDetectModeSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: _sheetColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1455,18 +1634,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: _lineColor,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
                   'Detection Mode / Paraan ng Pagkilala',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: _textColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                   ),
@@ -1513,7 +1692,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       title: Text(
         title,
         style: TextStyle(
-          color: isSelected ? const Color(0xFF3B82F6) : Colors.white,
+          color: isSelected ? const Color(0xFF3B82F6) : _textColor,
           fontWeight: FontWeight.bold,
           fontSize: 14,
         ),
@@ -1522,16 +1701,16 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         padding: const EdgeInsets.only(top: 2),
         child: Text(
           description,
-          style: const TextStyle(
-            color: Colors.white60,
+          style: TextStyle(
+            color: _subTextColor,
             fontSize: 12,
           ),
         ),
       ),
       trailing: isSelected
           ? const Icon(Icons.check_circle_rounded, color: Color(0xFF3B82F6))
-          : const Icon(Icons.radio_button_unchecked_rounded,
-              color: Colors.white38),
+          : Icon(Icons.radio_button_unchecked_rounded,
+              color: _mutedColor),
       onTap: () {
         Navigator.pop(sheetContext);
         _setDetectMode(mode);
@@ -1563,7 +1742,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         ),
         const SizedBox(height: 12),
         _buildControlButton(
-          icon: Icons.power_settings_new,
+          icon: _isCameraEnabled ? Icons.videocam_rounded : Icons.videocam_off_rounded,
           isActive: _isCameraEnabled,
           enabled: true,
           onTap: _toggleCameraPower,
@@ -1603,14 +1782,28 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
       onLongPress: enabled ? onLongPress : null,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         width: 44,
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: isActive && enabled
               ? const Color(0xFF2B6BFF)
-              : const Color(0x66000000),
+              : const Color(0x80000000),
+          border: Border.all(
+            color: isActive && enabled ? Colors.white38 : Colors.white24,
+            width: 1.2,
+          ),
+          boxShadow: isActive && enabled
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF2B6BFF).withValues(alpha: 0.5),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
         ),
         child: Center(
           child: child ??
@@ -1624,29 +1817,43 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     );
   }
 
+  static const Map<String, String> _expressionTl = {
+    'Happy': 'Masaya',
+    'Neutral': 'Normal',
+    'Questioning': 'Nagtatanong',
+    'Negative': 'Negatibo',
+  };
+
   Widget _buildExpressionPill(String label, Color dotColor) {
     final isSelected =
         _faceExpression.trim().toLowerCase() == label.toLowerCase();
-    return Container(
-      width: 110,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 116,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isSelected ? const Color(0x992B6BFF) : const Color(0x80000000),
-        borderRadius: BorderRadius.circular(12),
-        border: isSelected
-            ? Border.all(color: Colors.white38, width: 1.0)
-            : null,
+        color: isSelected
+            ? dotColor.withValues(alpha: 0.85)
+            : const Color(0x80000000),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isSelected ? Colors.white54 : Colors.white12,
+          width: 1.0,
+        ),
       ),
       child: Row(
         children: [
           Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: dotColor),
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isSelected ? Colors.white : dotColor,
+            ),
           ),
           const SizedBox(width: 6),
           Text(
-            label,
+            context.tr(label, _expressionTl[label] ?? label),
             style: TextStyle(
               color: isSelected ? Colors.white : Colors.white70,
               fontSize: 11,
@@ -1706,8 +1913,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           else
             Column(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                Text(
+              children: [
+                const Text(
                   'Camera Translator',
                   style: TextStyle(
                     color: Colors.white,
@@ -1715,10 +1922,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'FSL to Text/Voice',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  context.tr('FSL to Text/Voice', 'FSL sa Text/Boses'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
@@ -1788,45 +1995,71 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: _cardColor,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _isDarkUi
+              ? Colors.white.withValues(alpha: 0.06)
+              : AppTheme.accentBlue.withValues(alpha: 0.12),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: _isDarkUi
+                ? Colors.black.withValues(alpha: 0.3)
+                : AppTheme.accentBlue.withValues(alpha: 0.10),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Detected Sign',
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
               ),
-              const SizedBox(height: 4),
-              Text(
-                _detectedLetter != null ? displayLabel(_detectedLetter!) : '-',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+            ),
+            child: const Icon(Icons.sign_language_rounded, color: Colors.white, size: 26),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('Detected Sign', 'Na-detect na Sign'),
+                  style: TextStyle(color: _subTextColor, fontSize: 13),
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  _detectedLetter != null ? displayLabel(_detectedLetter!) : '—',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _textColor,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_detectedConfidence != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFF2B6BFF),
-                borderRadius: BorderRadius.circular(10),
+                color: _detectedConfidence! >= 0.8
+                    ? const Color(0xFF16A34A)
+                    : _detectedConfidence! >= 0.5
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFFDC2626),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 '${(_detectedConfidence! * 100).toStringAsFixed(0)}%',
@@ -1850,13 +2083,20 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: _cardColor,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _isDarkUi
+              ? Colors.white.withValues(alpha: 0.06)
+              : AppTheme.accentBlue.withValues(alpha: 0.12),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: _isDarkUi
+                ? Colors.black.withValues(alpha: 0.3)
+                : AppTheme.accentBlue.withValues(alpha: 0.10),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1864,15 +2104,69 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Recognized Words',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-            ),
+          Row(
+            children: [
+              const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF60A5FA), size: 18),
+              const SizedBox(width: 8),
+              Text(
+                context.tr('Recognized Words', 'Mga Nakilalang Salita'),
+                style: TextStyle(
+                  color: _textColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
+
+          // The words joined into one readable sentence
+          if (!isEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+              decoration: BoxDecoration(
+                color: _isDarkUi
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppTheme.accentBlue.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _sentenceText(),
+                      style: TextStyle(
+                        color: _textColor,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                  // Small copy button
+                  IconButton(
+                    tooltip: context.tr('Copy text', 'Kopyahin ang text'),
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 18,
+                    icon: Icon(Icons.copy_rounded, color: _subTextColor),
+                    onPressed: () async {
+                      // read without listening: this runs outside build()
+                      final copiedMsg = Provider.of<LanguageProvider>(context, listen: false).isTagalog
+                          ? 'Nakopya na'
+                          : 'Copied';
+                      await Clipboard.setData(ClipboardData(text: _sentenceText()));
+                      _showMessage(copiedMsg);
+                    },
+                  ),
+                ],
+              ),
+            ),
 
           // Buttons: Speak | Space | Delete (hold to clear all)
           Row(
@@ -1888,13 +2182,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                       _isSpeaking ? Icons.stop : Icons.volume_up,
                       size: 20,
                     ),
-                    label: Text(_isSpeaking ? 'Stop' : 'Speak'),
+                    label: Text(_isSpeaking
+                        ? context.tr('Stop', 'Ihinto')
+                        : context.tr('Speak', 'Bigkasin')),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       backgroundColor: const Color(0xFF2B6BFF),
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.white12,
-                      disabledForegroundColor: Colors.white38,
+                      disabledBackgroundColor: _faintLineColor,
+                      disabledForegroundColor: _mutedColor,
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -1923,7 +2219,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     onPressed: isEmpty ? null : _deleteLast,
                     onLongPress: isEmpty ? null : _clearAll,
                     icon: const Icon(Icons.backspace_outlined, size: 20),
-                    label: const Text('Delete'),
+                    label: Text(context.tr('Delete', 'Burahin')),
                     style: _outlinedStyle(disabled: isEmpty),
                   ),
                 ),
@@ -1935,12 +2231,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           // Chips wrap onto new lines; the card grows to show all of them
           if (isEmpty)
             Row(
-              children: const [
-                Icon(Icons.auto_awesome, color: Colors.white38, size: 18),
-                SizedBox(width: 8),
+              children: [
+                Icon(Icons.auto_awesome, color: _mutedColor, size: 18),
+                const SizedBox(width: 8),
                 Text(
-                  'No words recognized yet',
-                  style: TextStyle(color: Colors.white38, fontSize: 15),
+                  context.tr('No words recognized yet', 'Wala pang nakikilalang salita'),
+                  style: TextStyle(color: _mutedColor, fontSize: 15),
                 ),
               ],
             )
@@ -1955,12 +2251,17 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   }
                 }
 
-                return Wrap(
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: List.generate(_recognizedWords.length, (index) {
+                  children: [
+                    for (int index = 0; index < _recognizedWords.length; index++)
+                      if (_recognizedWords[index].trim().isNotEmpty)
+                        Builder(builder: (context) {
                     final token = _recognizedWords[index];
-                    final isSpace = token == ' ';
 
                     String displayText = token;
                     String expression = "None";
@@ -2002,49 +2303,59 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         ? '$formattedText?'
                         : formattedText;
 
-                    return Chip(
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (dotColor != null) ...[
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: dotColor,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            isSpace ? '\u2423' : textToShow,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                      backgroundColor: isSpace
-                          ? const Color(0xFF475569)
-                          : const Color(0xFF2B6BFF),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      deleteIcon: const Icon(
-                        Icons.close,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                      onDeleted: () {
+
+                    return GestureDetector(
+                      onTap: () {
                         setState(() {
                           _recognizedWords.removeAt(index);
                           _resetHoldLock();
                         });
                       },
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2B6BFF),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (dotColor != null) ...[
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: dotColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              textToShow,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
-                  }),
+                        }),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  context.tr(
+                    'Tap a word to remove it • Hold Delete to clear all',
+                    'I-tap ang salita para alisin • Pindutin nang matagal ang Burahin para burahin lahat',
+                  ),
+                  style: TextStyle(color: _mutedColor, fontSize: 12),
+                ),
+                  ],
                 );
               },
             ),
@@ -2056,9 +2367,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   ButtonStyle _outlinedStyle({required bool disabled}) {
     return OutlinedButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      foregroundColor: Colors.white,
-      disabledForegroundColor: Colors.white38,
-      side: BorderSide(color: disabled ? Colors.white12 : Colors.white24),
+      foregroundColor: _isDarkUi ? Colors.white : AppTheme.primaryBlue,
+      disabledForegroundColor: _mutedColor,
+      side: BorderSide(
+        color: disabled
+            ? _faintLineColor
+            : (_isDarkUi ? Colors.white24 : AppTheme.accentBlue.withValues(alpha: 0.5)),
+      ),
       minimumSize: const Size(0, 48),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );

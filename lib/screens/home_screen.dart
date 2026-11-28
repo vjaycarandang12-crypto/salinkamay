@@ -1,9 +1,7 @@
-import 'package:salinkamay/screens/camera_translator_screen.dart';
-import 'dataset_collector_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/widgets/home_menu_button.dart';
-import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -29,17 +27,29 @@ class HomeScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 14, top: 6),
+                      child: Text(
+                        context.tr('Quick Access', 'Mabilisang Access'),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : const Color(0xFF1E293B),
+                        ),
+                      ),
+                    ),
                     HomeMenuButton(
                       title: 'Camera Translator',
-                      subtitle: 'Translate signs using your camera',
+                      subtitle: context.tr('Translate signs using your camera', 'Isalin ang mga sign gamit ang camera'),
                       icon: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 30),
                       gradient: AppTheme.blueGradient,
                       onTap: () => Navigator.pushNamed(context, '/camera_translator'),
                     ),
                     HomeMenuButton(
                       title: 'Text to FSL',
-                      subtitle: 'Convert text into sign language',
+                      subtitle: context.tr('Convert text into sign language', 'Gawing sign language ang text'),
                       icon: Image.asset(
                         'assets/images/fsl icon.png',
                         width: 30,
@@ -51,21 +61,28 @@ class HomeScreen extends StatelessWidget {
                     ),
                     HomeMenuButton(
                       title: 'Settings',
-                      subtitle: 'Manage your preferences',
+                      subtitle: context.tr('Manage your preferences', 'Ayusin ang iyong mga kagustuhan'),
                       icon: const Icon(Icons.settings_rounded, color: Colors.white, size: 30),
                       gradient: isDark ? AppTheme.darkGradient : AppTheme.tealGradient,
                       onTap: () => Navigator.pushNamed(context, '/settings'),
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 10),
                     Center(
-                      child: ElevatedButton.icon(
+                      child: TextButton.icon(
                         onPressed: () => Navigator.pushNamed(context, '/dataset_collector'),
-                        icon: const Icon(Icons.developer_mode),
-                        label: const Text("Dataset Collector"),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        icon: const Icon(Icons.developer_mode_rounded, size: 18),
+                        label: const Text('Dataset Collector'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: isDark ? Colors.white70 : AppTheme.primaryBlue,
+                          backgroundColor: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : AppTheme.accentBlue.withValues(alpha: 0.08),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(30),
+                            side: BorderSide(
+                              color: isDark ? Colors.white12 : AppTheme.accentBlue.withValues(alpha: 0.25),
+                            ),
                           ),
                         ),
                       ),
@@ -78,7 +95,6 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: const CustomBottomNav(currentIndex: 0),
     );
   }
 
@@ -119,7 +135,7 @@ class HomeScreen extends StatelessWidget {
                   Text(
                     'SALINKAMAY',
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: isDark ? Colors.white : const Color(0xFF1E293B),
                       letterSpacing: 1.0,
@@ -174,39 +190,43 @@ class HomeScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       width: double.infinity,
-      height: 220,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const [Color(0xFF1E293B), Color(0xFF172554)]
+              : const [Colors.white, Color(0xFFE8F0FF)],
+        ),
         borderRadius: BorderRadius.circular(30),
+        border: Border.all(
+          color: isDark ? Colors.white10 : AppTheme.accentBlue.withValues(alpha: 0.12),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.05),
-            blurRadius: 20,
-            spreadRadius: 5,
+            color: AppTheme.accentBlue.withValues(alpha: isDark ? 0.08 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Background Gradient decoration
+          // Soft circle behind the avatar
           Positioned(
-            right: 0,
-            bottom: 0,
-            top: 0,
+            right: 5,
+            bottom: 12,
             child: Container(
-              width: 150,
+              width: 140,
+              height: 140,
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
                   colors: [
-                    (isDark ? const Color(0xFF1E293B) : Colors.white).withOpacity(0),
-                    Colors.blue.withOpacity(0.05),
+                    AppTheme.accentBlue.withValues(alpha: isDark ? 0.35 : 0.25),
+                    AppTheme.accentBlue.withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -215,11 +235,12 @@ class HomeScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(25.0),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'WELCOME TO',
-                  style: TextStyle(
+                Text(
+                  context.tr('WELCOME TO', 'MALIGAYANG PAGDATING SA'),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.accentBlue,
@@ -237,7 +258,10 @@ class HomeScreen extends StatelessWidget {
                 SizedBox(
                   width: 180,
                   child: Text(
-                    'We\'re glad to have you here. Let\'s explore signs together and break communication barriers.',
+                    context.tr(
+                      'We\'re glad to have you here. Let\'s explore signs together and break communication barriers.',
+                      'Masaya kaming narito ka. Tuklasin natin ang mga sign at sama-samang alisin ang hadlang sa komunikasyon.',
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.grey[400] : Colors.grey.shade600,
@@ -245,34 +269,9 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(height: 16),
                 _buildBadges(context),
               ],
-            ),
-          ),
-          // Light blue blobs behind the avatar
-          Positioned(
-            right: 70,
-            top: 60,
-            child: Container(
-              width: 90,
-              height: 110,
-              decoration: BoxDecoration(
-                color: AppTheme.accentBlue.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(50),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 10,
-            bottom: 20,
-            child: Container(
-              width: 150,
-              height: 80,
-              decoration: BoxDecoration(
-                color: AppTheme.accentBlue.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(40),
-              ),
             ),
           ),
           // Avatar (overflows the top of the card)
@@ -298,20 +297,27 @@ class HomeScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFF1F5F9),
+        gradient: AppTheme.blueGradient,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.accentBlue.withValues(alpha: isDark ? 0.2 : 0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.verified_user_rounded, size: 14, color: AppTheme.accentBlue),
-          const SizedBox(width: 5),
+          const Icon(Icons.verified_user_rounded, size: 14, color: Colors.white),
+          const SizedBox(width: 6),
           Text(
-            'Learn • Translate • Connect',
-            style: TextStyle(
+            context.tr('Learn • Translate • Connect', 'Matuto • Isalin • Kumonekta'),
+            style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppTheme.accentBlue : Colors.blue.shade800,
+              color: Colors.white,
             ),
           ),
         ],

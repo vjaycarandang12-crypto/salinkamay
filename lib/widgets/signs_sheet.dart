@@ -1,9 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:salinkamay/utils/language_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const Map<String, String> displayNames = {
   'TAPOSNA': 'TAPOS NA',
   'INGATKA': 'INGAT KA',
+  'ALAMKO': 'ALAM KO',
+  'ANONGGINAGAWAMO': 'ANONG GINAGAWA MO',
+  'ANONGPANGALANMO': 'ANONG PANGALAN MO',
+  'DALAWANGBUWAN': 'DALAWANG BUWAN',
+  'DALAWANGLINGGO': 'DALAWANG LINGGO',
+  'DALAWANGTAON': 'DALAWANG TAON',
+  'GUSTOMOKUMAIN': 'GUSTO MO KUMAIN',
+  'GUTOMAKO': 'GUTOM AKO',
+  'HINDIKOALAM': 'HINDI KO ALAM',
+  'HINDIKONAIINTINDIHAN': 'HINDI KO NAIINTINDIHAN',
+  'ISANGBUWAN': 'ISANG BUWAN',
+  'ISANGLINGGO': 'ISANG LINGGO',
+  'ISANGTAON': 'ISANG TAON',
+  'KAMUSTAKA': 'KAMUSTA KA',
+  'MABUTIAKO': 'MABUTI AKO',
+  'MABUTINAMAN': 'MABUTI NAMAN',
+  'MAGANDANGARAW': 'MAGANDANG ARAW',
+  'MAGANDANGGABI': 'MAGANDANG GABI',
+  'MAGANDANGHAPON': 'MAGANDANG HAPON',
+  'MAGANDANGTANGHALI': 'MAGANDANG TANGHALI',
+  'MAHUSAYAKO': 'MAHUSAY AKO',
+  'MASAYAAKONGMAKILALAKA': 'MASAYA AKONG MAKILALA KA',
+  'NAIINTINDIHANKO': 'NAIINTINDIHAN KO',
+  'PASENSYAKANA': 'PASENSYA KA NA',
+  'TATLONGBUWAN': 'TATLONG BUWAN',
+  'TATLONGTAON': 'TATLONG TAON',
+  'UMINOMNANGTUBIG': 'UMINOM NANG TUBIG',
+  'UUWINAAKO': 'UUWI NA AKO',
 };
 
 String displayLabel(String l) => displayNames[l] ?? l;
@@ -67,6 +96,17 @@ class _SignGroupSection {
   final String title;
   final List<String> items;
   _SignGroupSection(this.title, this.items);
+}
+
+String _groupTitle(BuildContext context, String title) {
+  switch (title) {
+    case 'Numbers':
+      return context.tr('Numbers', 'Mga Numero');
+    case 'Words':
+      return context.tr('Words', 'Mga Salita');
+    default:
+      return title;
+  }
 }
 
 // Row at the top of an opened category that goes back to the category list.
@@ -259,7 +299,7 @@ class _SignsSheetState extends State<SignsSheet> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'Total signs: ${filteredLabels.length}',
+                        '${context.tr('Total signs', 'Kabuuang sign')}: ${filteredLabels.length}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -284,7 +324,7 @@ class _SignsSheetState extends State<SignsSheet> {
                   controller: _search,
                   style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
-                    hintText: 'Search signs…',
+                    hintText: context.tr('Search signs…', 'Maghanap ng sign…'),
                     hintStyle: const TextStyle(color: Colors.white38),
                     prefixIcon: const Icon(Icons.search, color: Colors.white38),
                     suffixIcon: _query.isNotEmpty
@@ -329,7 +369,7 @@ class _SignsSheetState extends State<SignsSheet> {
                     ),
                     const SizedBox(width: 8),
                     _SortChip(
-                      label: 'Newest',
+                      label: context.tr('Newest', 'Pinakabago'),
                       selected: _sort == _SortMode.newest,
                       onTap: () => setState(() => _sort = _SortMode.newest),
                     ),
@@ -343,10 +383,10 @@ class _SignsSheetState extends State<SignsSheet> {
               // ── list ──
               Expanded(
                 child: listElements.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'No signs found',
-                          style: TextStyle(color: Colors.white38),
+                          context.tr('No signs found', 'Walang nahanap na sign'),
+                          style: const TextStyle(color: Colors.white38),
                         ),
                       )
                     : ListView.builder(
@@ -375,7 +415,7 @@ class _SignsSheetState extends State<SignsSheet> {
                                     color: Colors.white),
                               ),
                               title: Text(
-                                element.title,
+                                _groupTitle(context, element.title),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w600,
@@ -383,7 +423,7 @@ class _SignsSheetState extends State<SignsSheet> {
                                 ),
                               ),
                               subtitle: Text(
-                                '${element.items.length} signs',
+                                '${element.items.length} ${context.tr('signs', 'sign')}',
                                 style: const TextStyle(
                                   color: Colors.white38,
                                   fontSize: 12,
@@ -404,7 +444,7 @@ class _SignsSheetState extends State<SignsSheet> {
                               leading: const Icon(Icons.arrow_back,
                                   color: Color(0xFF3B82F6)),
                               title: Text(
-                                element.title,
+                                _groupTitle(context, element.title),
                                 style: const TextStyle(
                                   color: Color(0xFF3B82F6),
                                   fontWeight: FontWeight.bold,
