@@ -55,29 +55,43 @@ const Map<String, String> displayNames = {
   'UMINOMNANGTUBIG': 'UMINOM NANG TUBIG',
   'UUWINAAKO': 'UUWI NA AKO',
 };
-// Number signs are shown (and spoken) as Tagalog words, e.g. 27 -> DALAWAMPU'T PITO
+// Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
-  '', 'ISA', 'DALAWA', 'TATLO', 'APAT', 'LIMA', 'ANIM', 'PITO', 'WALO', 'SIYAM',
+  '', 'isa', 'dalawa', 'tatlo', 'apat', 'lima', 'anim', 'pito', 'walo', 'siyam',
 ];
 const Map<int, String> _tagalogTeens = {
-  10: 'SAMPU', 11: 'LABING-ISA', 12: 'LABINDALAWA', 13: 'LABINTATLO',
-  14: 'LABING-APAT', 15: 'LABINLIMA', 16: 'LABING-ANIM', 17: 'LABIMPITO',
-  18: 'LABINGWALO', 19: 'LABINSIYAM',
+  10: 'sampu', 11: 'labing-isa', 12: 'labindalawa', 13: 'labintatlo',
+  14: 'labing-apat', 15: 'labinlima', 16: 'labing-anim', 17: 'labimpito',
+  18: 'labingwalo', 19: 'labinsiyam',
 };
+const List<String> _tagalogTens = [
+  '', '', 'dalawampu', 'tatlumpu', 'apatnapu', 'limampu', 'animnapu', 'pitumpu', 'walumpu', 'siyamnapu',
+];
 
 String? _tagalogNumber(String l) {
   final n = int.tryParse(l.trim());
-  if (n == null || n < 1 || n > 29) return null;
+  if (n == null || n < 0 || n > 99) return null;
+  if (n == 0) return 'sero';
   if (n < 10) return _tagalogOnes[n];
   if (n < 20) return _tagalogTeens[n];
-  return n == 20 ? 'DALAWAMPU' : "DALAWAMPU'T ${_tagalogOnes[n - 20]}";
+  final ones = n % 10;
+  final tens = _tagalogTens[n ~/ 10];
+  return ones == 0 ? tens : "$tens't ${_tagalogOnes[ones]}";
 }
 
-String displayLabel(String l) => _tagalogNumber(l) ?? displayNames[l] ?? l;
+/// Replaces each run of digits with its Tagalog word for text-to-speech.
+String _speakNumbers(String text) => text
+    .replaceAllMapped(RegExp(r'\d+'), (m) => ' ${_tagalogNumber(m[0]!) ?? m[0]} ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+String displayLabel(String l) => displayNames[l] ?? l;
 
 bool _isWordSign(String text) {
   final clean = text.trim();
   final upper = clean.toUpperCase();
+  // Numbers (e.g. 27) get no automatic spaces around them, like letters
+  if (int.tryParse(clean) != null) return false;
   return clean.length > 1 && upper != 'J' && upper != 'Z' && upper != 'Ñ';
 }
 
@@ -233,10 +247,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           break;
         }
       }
+      final isNumber = int.tryParse(text.trim()) != null;
       text = displayLabel(text);
       if (text.trim().isEmpty) {
         flush();
-      } else if (text.length == 1) {
+      } else if (text.length == 1 || isNumber) {
         letters.write(text);
       } else {
         flush();
@@ -281,10 +296,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           break;
         }
       }
+      final isNumber = int.tryParse(text.trim()) != null;
       text = displayLabel(text);
       if (text.trim().isEmpty) {
         flush();
-      } else if (text.length == 1) {
+      } else if (text.length == 1 || isNumber) {
         letters.write(text.toUpperCase());
       } else {
         flush();
@@ -314,7 +330,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       return;
     }
     await _tts.setSpeechRate(TTS_SPEECH_RATE);
-    final text = _buildSpeechText(_recognizedWords);
+    final text = _speakNumbers(_buildSpeechText(_recognizedWords));
     if (text.isEmpty) return;
     setState(() => _isSpeaking = true);
     await _tts.speak(text);
@@ -2206,7 +2222,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   child: OutlinedButton.icon(
                     onPressed: (isEmpty || lastIsSpace) ? null : _addSpace,
                     icon: const Icon(Icons.space_bar, size: 20),
-                    label: const Text('Space'),
+                    label: Text(context.tr('Space', 'Espasyo')),
                     style: _outlinedStyle(disabled: isEmpty || lastIsSpace),
                   ),
                 ),

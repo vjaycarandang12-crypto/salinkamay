@@ -10,6 +10,8 @@ import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 class TextToFslScreen extends StatefulWidget {
   const TextToFslScreen({super.key});
@@ -21,13 +23,18 @@ class TextToFslScreen extends StatefulWidget {
 class _TextToFslScreenState extends State<TextToFslScreen> {
   final TextEditingController _textController = TextEditingController();
 
+  // Voice to text (mic button)
+  final SpeechToText _speech = SpeechToText();
+  bool _speechReady = false;
+  bool _isListening = false;
+
   VideoPlayerController? _videoPlayerController;
   VideoPlayerController? _idleController;
   int _sequenceId = 0;
   String? _lastPlayedText;
 
-  final List<double> _speeds = [1.0, 1.25, 1.5, 2.0, 0.5];
-  int _speedIndex = 0;
+  final List<double> _speeds = [1.0, 1.25, 1.5, 2.0, 3.0, 0.5];
+  int _speedIndex = 4; // starts at 3.0x every time the screen opens
   double get _currentSpeed => _speeds[_speedIndex];
 
   final Map<String, bool> _assetExistenceCache = {};
@@ -157,8 +164,92 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     _idleController?.play();
   }
 
+  bool get _isTagalogUi =>
+      Provider.of<LanguageProvider>(context, listen: false).isTagalog;
+
+  void _showSnack(String en, String tl) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(_isTagalogUi ? tl : en)));
+  }
+
+  /// Mic button: listen once, put the words in the text box, then play the signs.
+  Future<void> _toggleListening() async {
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
+    if (!_speechReady) {
+      _speechReady = await _speech.initialize(
+        onStatus: (status) {
+          if ((status == 'done' || status == 'notListening') && mounted) {
+            setState(() => _isListening = false);
+          }
+        },
+        onError: (error) {
+          if (mounted) setState(() => _isListening = false);
+          if (error.errorMsg != 'error_no_match' && error.errorMsg != 'error_speech_timeout') {
+            _showSnack('Voice input error. Please try again.', 'May error sa voice input. Subukan ulit.');
+          } else {
+            _showSnack('No speech heard. Please try again.', 'Walang narinig. Subukan ulit.');
+          }
+        },
+      );
+    }
+    if (!_speechReady) {
+      _showSnack(
+        'Voice input is not available. Allow microphone access and try again.',
+        'Hindi magamit ang voice input. Payagan ang mikropono at subukan ulit.',
+      );
+      return;
+    }
+
+    // Prefer Filipino if the phone supports it, otherwise the phone's default language
+    String? localeId;
+    try {
+      final locales = await _speech.locales();
+      for (final l in locales) {
+        final id = l.localeId.toLowerCase();
+        if (id.startsWith('fil') || id.startsWith('tl')) {
+          localeId = l.localeId;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() => _isListening = true);
+
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(
+        localeId: localeId,
+        listenFor: const Duration(seconds: 20),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+      ),
+      onResult: (result) {
+        if (!mounted) return;
+        _textController.text = result.recognizedWords;
+        _textController.selection = TextSelection.collapsed(
+          offset: _textController.text.length,
+        );
+        if (result.finalResult) {
+          setState(() => _isListening = false);
+          if (result.recognizedWords.trim().isNotEmpty) {
+            _playSequence(result.recognizedWords);
+          }
+        }
+      },
+    );
+  }
+
   @override
   void dispose() {
+    _speech.cancel();
     _sequenceId++;
     _tts.stop();
     _videoPlayerController?.dispose();
@@ -663,9 +754,12 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                         width: 1.5,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.only(left: 20, right: 6),
                     alignment: Alignment.centerLeft,
-                    child: TextField(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
                       controller: _textController,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (value) {
@@ -679,7 +773,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                         fontSize: 18,
                       ),
                       decoration: InputDecoration(
-                        hintText: context.tr('Type here', 'Mag-type dito'),
+                        hintText: _isListening
+                            ? context.tr('Listening…', 'Nakikinig…')
+                            : context.tr('Type here', 'Mag-type dito'),
                         hintStyle: TextStyle(
                           color: isDark ? Colors.white54 : Colors.black87,
                           fontSize: 18,
@@ -688,6 +784,42 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
                       ),
+                    ),
+                        ),
+                        // Voice to text
+                        Semantics(
+                          button: true,
+                          label: context.tr('Voice to text', 'Boses sa text'),
+                          child: GestureDetector(
+                            onTap: _toggleListening,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _isListening
+                                    ? const Color(0xFFEF4444)
+                                    : (isDark ? AppTheme.accentBlue : const Color(0xFF16469D)),
+                                boxShadow: _isListening
+                                    ? [
+                                        BoxShadow(
+                                          color: const Color(0xFFEF4444).withValues(alpha: 0.5),
+                                          blurRadius: 12,
+                                          spreadRadius: 2,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Icon(
+                                _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
