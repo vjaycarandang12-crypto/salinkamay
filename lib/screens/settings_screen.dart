@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/utils/language_provider.dart';
+import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/screens/settings_subpages.dart';
 
@@ -13,6 +14,7 @@ class SettingsScreen extends StatelessWidget {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = themeProvider.isDarkMode;
     final languageProvider = Provider.of<LanguageProvider>(context);
+    final voiceProvider = Provider.of<VoiceProvider>(context);
 
     return Scaffold(
       appBar: PreferredSize(
@@ -81,6 +83,28 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         _buildLanguageChip('English', !languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(false)),
                         _buildLanguageChip('Tagalog', languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(true)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // Text-to-speech voice (Camera Translator and Text-to-FSL)
+            _buildSettingsCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ListTile(
+                  leading: Icon(Icons.record_voice_over_rounded, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
+                  title: Text(context.tr('Voice', 'Boses'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        _buildLanguageChip(context.tr('Male', 'Lalaki'), voiceProvider.isMale, isDark, () => voiceProvider.setMale(true)),
+                        _buildLanguageChip(context.tr('Female', 'Babae'), !voiceProvider.isMale, isDark, () => voiceProvider.setMale(false)),
                       ],
                     ),
                   ),

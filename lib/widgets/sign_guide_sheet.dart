@@ -1,0 +1,395 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:salinkamay/utils/language_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+
+/// How-to guide for one sign: info text, pictures, the sign's video and
+/// video links. Works for any sign; extra content comes from
+/// assets/guides/guides.json and pictures in assets/guides/.
+class SignGuideSheet extends StatefulWidget {
+  final String label;
+  final String display;
+  final VoidCallback? onPlay;
+
+  const SignGuideSheet({
+    super.key,
+    required this.label,
+    required this.display,
+    this.onPlay,
+  });
+
+  @override
+  State<SignGuideSheet> createState() => _SignGuideSheetState();
+}
+
+class _SignGuideSheetState extends State<SignGuideSheet> {
+  String? _info;
+  // Step-by-step fields from guides.json (hands, handshape, palm, ...).
+  Map<String, String> _steps = {};
+  List<Map<String, String>> _links = [];
+  List<String> _images = [];
+  VideoPlayerController? _video;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final label = widget.label;
+    try {
+      final json =
+          jsonDecode(await rootBundle.loadString('assets/guides/guides.json'))
+              as Map<String, dynamic>;
+      final entry = json[label] ?? json[label.toUpperCase()];
+      if (entry is Map) {
+        _info = entry['info'] as String?;
+        _steps = {
+          for (final k in [..._stepKeys, ..._stepKeys.map((k) => '${k}_tl')])
+            if (entry[k] is String) k: entry[k] as String,
+        };
+        final links = entry['links'];
+        if (links is List) {
+          _links = [
+            for (final l in links)
+              if (l is Map && l['url'] != null)
+                {'title': '${l['title'] ?? l['url']}', 'url': '${l['url']}'},
+          ];
+        }
+      }
+    } catch (_) {}
+
+    String? videoPath;
+    try {
+      final assets = (await AssetManifest.loadFromAssetBundle(
+        rootBundle,
+      )).listAssets();
+      final up = label.toUpperCase();
+      _images = assets.where((p) {
+        if (!p.startsWith('assets/guides/')) return false;
+        final name = p.split('/').last;
+        final dot = name.lastIndexOf('.');
+        if (dot == -1) return false;
+        final ext = name.substring(dot + 1).toLowerCase();
+        if (!['png', 'jpg', 'jpeg', 'webp', 'gif'].contains(ext)) return false;
+        final base = name.substring(0, dot).toUpperCase();
+        return base == up ||
+            RegExp('^${RegExp.escape(up)}_\\d+\$').hasMatch(base);
+      }).toList()..sort();
+      for (final p in assets) {
+        if (!p.startsWith('assets/videos/')) continue;
+        final name = p.split('/').last;
+        final dot = name.lastIndexOf('.');
+        if (dot != -1 && name.substring(0, dot).toUpperCase() == up) {
+          videoPath = p;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    if (videoPath != null) {
+      try {
+        // video_player can't open asset names with spaces; use a temp copy.
+        final c = videoPath.contains(' ')
+            ? VideoPlayerController.file(await _assetToTempFile(videoPath))
+            : VideoPlayerController.asset(videoPath);
+        await c.initialize();
+        await c.setVolume(0);
+        await c.setLooping(true);
+        if (!mounted) {
+          c.dispose();
+          return;
+        }
+        _video = c;
+        c.play();
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _loaded = true);
+  }
+
+  Future<File> _assetToTempFile(String assetPath) async {
+    final name = assetPath.split('/').last.replaceAll(RegExp(r"[ ']"), '_');
+    final file = File('${Directory.systemTemp.path}/fsl_$name');
+    if (!await file.exists()) {
+      final data = await rootBundle.load(assetPath);
+      await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+    }
+    return file;
+  }
+
+  Future<void> _open(String url) async {
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Could not open link', 'Hindi mabuksan ang link'),
+          ),
+        ),
+      );
+    }
+  }
+
+  static const _stepKeys = [
+    'hands',
+    'handshape',
+    'palm',
+    'location',
+    'motion',
+    'tips',
+  ];
+
+  (IconData, String) _stepTitle(BuildContext context, String key) {
+    switch (key) {
+      case 'hands':
+        return (Icons.pan_tool_alt_rounded, context.tr('Hands', 'Kamay'));
+      case 'handshape':
+        return (
+          Icons.back_hand_rounded,
+          context.tr('Hand shape & fingers', 'Hugis ng kamay at daliri'),
+        );
+      case 'palm':
+        return (
+          Icons.front_hand_rounded,
+          context.tr('Palm facing', 'Harap ng palad'),
+        );
+      case 'location':
+        return (
+          Icons.place_rounded,
+          context.tr('Where to sign', 'Saan isi-sign'),
+        );
+      case 'motion':
+        return (Icons.gesture_rounded, context.tr('Movement', 'Galaw'));
+      default:
+        return (Icons.lightbulb_rounded, context.tr('Tips', 'Mga tip'));
+    }
+  }
+
+  // Tagalog text (<key>_tl) when Tagalog is on, else English.
+  String? _stepText(BuildContext context, String key) {
+    final tagalog = Provider.of<LanguageProvider>(context).isTagalog;
+    return tagalog ? (_steps['${key}_tl'] ?? _steps[key]) : _steps[key];
+  }
+
+  Widget _stepCard(BuildContext context, String key, String text) {
+    final (icon, title) = _stepTitle(context, key);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: const Color(0xFF60A5FA), size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final searchUrl =
+        'https://www.youtube.com/results?search_query='
+        '${Uri.encodeQueryComponent('FSL ${widget.display} Filipino Sign Language')}';
+    final links = [
+      ..._links,
+      {
+        'title': context.tr(
+          'Search "${widget.display}" FSL on YouTube',
+          'Hanapin ang "${widget.display}" FSL sa YouTube',
+        ),
+        'url': searchUrl,
+      },
+    ];
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.8,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      builder: (_, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF0F172A),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: ListView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.display,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white54),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            Text(
+              context.tr('How to sign', 'Paano i-sign'),
+              style: const TextStyle(color: Color(0xFF3B82F6), fontSize: 13),
+            ),
+            const SizedBox(height: 14),
+
+            if (!_loaded)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+
+            // ── sign video ──
+            if (_video != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: _video!.value.aspectRatio,
+                  child: VideoPlayer(_video!),
+                ),
+              ),
+
+            // ── pictures ──
+            for (final img in _images) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset(img, fit: BoxFit.contain),
+              ),
+            ],
+
+            const SizedBox(height: 16),
+
+            // ── how to: hand, fingers, palm, location, movement, tips ──
+            for (final k in _stepKeys)
+              if (_stepText(context, k) case final text?)
+                _stepCard(context, k, text),
+            if (_steps.isNotEmpty)
+              Text(
+                context.tr(
+                  'Left-handed? Mirror the video and use your left hand.',
+                  'Kaliwete? Gayahin ang video gamit ang kaliwang kamay.',
+                ),
+                style: const TextStyle(color: Colors.white38, fontSize: 12),
+              ),
+
+            // ── info ──
+            if (_info != null || _steps.isEmpty)
+              Text(
+                _info ??
+                    context.tr(
+                      'Watch the video above and copy the hand shape, position and movement. Use the links below for more examples.',
+                      'Panoorin ang video sa itaas at gayahin ang hugis, posisyon at galaw ng kamay. Gamitin ang mga link sa ibaba para sa iba pang halimbawa.',
+                    ),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 15,
+                  height: 1.4,
+                ),
+              ),
+
+            const SizedBox(height: 16),
+
+            // ── video links ──
+            for (final l in links)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.play_circle_outline,
+                  color: Color(0xFFEF4444),
+                ),
+                title: Text(
+                  l['title']!,
+                  style: const TextStyle(
+                    color: Color(0xFF60A5FA),
+                    decoration: TextDecoration.underline,
+                    decorationColor: Color(0xFF60A5FA),
+                  ),
+                ),
+                onTap: () => _open(l['url']!),
+              ),
+
+            if (widget.onPlay != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2B6BFF),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(
+                  context.tr('Play in Text to FSL', 'I-play sa Text to FSL'),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onPlay!();
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

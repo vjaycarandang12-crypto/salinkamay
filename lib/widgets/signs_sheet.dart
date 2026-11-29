@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:salinkamay/utils/language_provider.dart';
+import 'package:salinkamay/widgets/sign_guide_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const Map<String, String> displayNames = {
@@ -38,15 +40,47 @@ const Map<String, String> displayNames = {
 String displayLabel(String l) => displayNames[l] ?? l;
 
 enum _SortMode { az, za, newest }
+
 enum _LabelCategory { letter, number, word }
 
 // Tagalog number labels (video names) -> numeric value.
 final Map<String, int> _tagalogNumbers = () {
-  const ones = ['ZERO', 'ISA', 'DALAWA', 'TATLO', 'APAT', 'LIMA', 'ANIM', 'PITO', 'WALO', 'SIYAM'];
-  const teens = ['SAMPU', 'LABING-ISA', 'LABINDALAWA', 'LABINTATLO', 'LABING-APAT',
-      'LABINLIMA', 'LABING-ANIM', 'LABIMPITO', 'LABINGWALO', 'LABINSIYAM'];
-  const tens = ['', '', 'DALAWAMPU', 'TATLUMPU', 'APATNAPU', 'LIMAMPU',
-      'ANIMNAPU', 'PITUMPU', 'WALUMPU', 'SIYAMNAPU'];
+  const ones = [
+    'ZERO',
+    'ISA',
+    'DALAWA',
+    'TATLO',
+    'APAT',
+    'LIMA',
+    'ANIM',
+    'PITO',
+    'WALO',
+    'SIYAM',
+  ];
+  const teens = [
+    'SAMPU',
+    'LABING-ISA',
+    'LABINDALAWA',
+    'LABINTATLO',
+    'LABING-APAT',
+    'LABINLIMA',
+    'LABING-ANIM',
+    'LABIMPITO',
+    'LABINGWALO',
+    'LABINSIYAM',
+  ];
+  const tens = [
+    '',
+    '',
+    'DALAWAMPU',
+    'TATLUMPU',
+    'APATNAPU',
+    'LIMAMPU',
+    'ANIMNAPU',
+    'PITUMPU',
+    'WALUMPU',
+    'SIYAMNAPU',
+  ];
   final m = <String, int>{};
   for (int i = 0; i < 10; i++) {
     m[ones[i]] = i;
@@ -63,6 +97,11 @@ final Map<String, int> _tagalogNumbers = () {
   m['ISANG MILYON'] = 1000000;
   m['ISANG BILYON'] = 1000000000;
   m['ISANG TRILYON'] = 1000000000000;
+  m['DAAN'] = 100;
+  m['LIBO'] = 1000;
+  m['MILYON'] = 1000000;
+  m['BILYON'] = 1000000000;
+  m['TRILYON'] = 1000000000000;
   return m;
 }();
 
@@ -119,12 +158,15 @@ class SignsSheet extends StatefulWidget {
   final List<String> labels;
   final SharedPreferences prefs;
   final List<String>? manifestOrderLabels;
+  // Plays a sign in Text to FSL; null hides the play buttons.
+  final ValueChanged<String>? onPlay;
 
   const SignsSheet({
     super.key,
     required this.labels,
     required this.prefs,
     this.manifestOrderLabels,
+    this.onPlay,
   });
 
   @override
@@ -137,10 +179,25 @@ class _SignsSheetState extends State<SignsSheet> {
   String _query = '';
   // Category opened from the category list; null = show the categories only.
   String? _openCategory;
+  // Upper-case names of signs that still have a video in assets/videos/.
+  // Guide and play buttons are hidden for signs whose video was deleted.
+  Set<String> _withVideo = {};
 
   @override
   void initState() {
     super.initState();
+    AssetManifest.loadFromAssetBundle(rootBundle)
+        .then((m) {
+          final names = <String>{};
+          for (final p in m.listAssets()) {
+            if (!p.startsWith('assets/videos/')) continue;
+            final f = p.split('/').last;
+            final dot = f.lastIndexOf('.');
+            names.add((dot == -1 ? f : f.substring(0, dot)).toUpperCase());
+          }
+          if (mounted) setState(() => _withVideo = names);
+        })
+        .catchError((_) {});
     _search.addListener(() {
       setState(() => _query = _search.text.trim().toLowerCase());
     });
@@ -150,6 +207,24 @@ class _SignsSheetState extends State<SignsSheet> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  void _play(String raw) {
+    Navigator.pop(context);
+    widget.onPlay!(raw);
+  }
+
+  void _showGuide(String raw, String display) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SignGuideSheet(
+        label: raw,
+        display: display,
+        onPlay: widget.onPlay == null ? null : () => _play(raw),
+      ),
+    );
   }
 
   List<String> get _filtered {
@@ -192,7 +267,11 @@ class _SignsSheetState extends State<SignsSheet> {
             return na.compareTo(nb);
           });
         } else {
-          list.sort((a, b) => displayLabel(a).toUpperCase().compareTo(displayLabel(b).toUpperCase()));
+          list.sort(
+            (a, b) => displayLabel(
+              a,
+            ).toUpperCase().compareTo(displayLabel(b).toUpperCase()),
+          );
         }
       } else if (_sort == _SortMode.za) {
         if (isNumber) {
@@ -202,9 +281,14 @@ class _SignsSheetState extends State<SignsSheet> {
             return nb.compareTo(na);
           });
         } else {
-          list.sort((a, b) => displayLabel(b).toUpperCase().compareTo(displayLabel(a).toUpperCase()));
+          list.sort(
+            (a, b) => displayLabel(
+              b,
+            ).toUpperCase().compareTo(displayLabel(a).toUpperCase()),
+          );
         }
-      } else { // _SortMode.newest
+      } else {
+        // _SortMode.newest
         if (widget.manifestOrderLabels != null) {
           final manifestList = widget.manifestOrderLabels!;
           list.sort((a, b) {
@@ -227,7 +311,9 @@ class _SignsSheetState extends State<SignsSheet> {
     sortList(words);
 
     final result = <_SignGroupSection>[];
-    if (letters.isNotEmpty) result.add(_SignGroupSection('Fingerspelling', letters));
+    if (letters.isNotEmpty) {
+      result.add(_SignGroupSection('Fingerspelling', letters));
+    }
     if (numbers.isNotEmpty) result.add(_SignGroupSection('Numbers', numbers));
     if (words.isNotEmpty) result.add(_SignGroupSection('Words', words));
     return result;
@@ -385,7 +471,10 @@ class _SignsSheetState extends State<SignsSheet> {
                 child: listElements.isEmpty
                     ? Center(
                         child: Text(
-                          context.tr('No signs found', 'Walang nahanap na sign'),
+                          context.tr(
+                            'No signs found',
+                            'Walang nahanap na sign',
+                          ),
                           style: const TextStyle(color: Colors.white38),
                         ),
                       )
@@ -411,8 +500,10 @@ class _SignsSheetState extends State<SignsSheet> {
                                   color: const Color(0xFF1E3A8A),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(Icons.folder_rounded,
-                                    color: Colors.white),
+                                child: const Icon(
+                                  Icons.folder_rounded,
+                                  color: Colors.white,
+                                ),
                               ),
                               title: Text(
                                 _groupTitle(context, element.title),
@@ -429,8 +520,10 @@ class _SignsSheetState extends State<SignsSheet> {
                                   fontSize: 12,
                                 ),
                               ),
-                              trailing: const Icon(Icons.chevron_right,
-                                  color: Colors.white54),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                color: Colors.white54,
+                              ),
                               onTap: () =>
                                   setState(() => _openCategory = element.title),
                             );
@@ -441,8 +534,10 @@ class _SignsSheetState extends State<SignsSheet> {
                                 horizontal: 4,
                                 vertical: 0,
                               ),
-                              leading: const Icon(Icons.arrow_back,
-                                  color: Color(0xFF3B82F6)),
+                              leading: const Icon(
+                                Icons.arrow_back,
+                                color: Color(0xFF3B82F6),
+                              ),
                               title: Text(
                                 _groupTitle(context, element.title),
                                 style: const TextStyle(
@@ -472,6 +567,11 @@ class _SignsSheetState extends State<SignsSheet> {
                           final itemMap = element as Map;
                           final raw = itemMap['raw'] as String;
                           final display = itemMap['display'] as String;
+                          // Guide/play only in Text to FSL (onPlay set).
+                          final hasVideo = widget.onPlay != null &&
+                              _withVideo.contains(
+                            raw.toUpperCase(),
+                          );
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -513,6 +613,38 @@ class _SignsSheetState extends State<SignsSheet> {
                                       fontSize: 11,
                                     ),
                                   )
+                                : null,
+                            trailing: !hasVideo
+                                ? null
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: context.tr(
+                                          'How to sign',
+                                          'Paano i-sign',
+                                        ),
+                                        icon: const Icon(
+                                          Icons.menu_book_rounded,
+                                          color: Color(0xFF60A5FA),
+                                        ),
+                                        onPressed: () =>
+                                            _showGuide(raw, display),
+                                      ),
+                                      if (widget.onPlay != null)
+                                        IconButton(
+                                          tooltip: context.tr('Play', 'I-play'),
+                                          icon: const Icon(
+                                            Icons.play_circle_fill_rounded,
+                                            color: Color(0xFF2B6BFF),
+                                            size: 30,
+                                          ),
+                                          onPressed: () => _play(raw),
+                                        ),
+                                    ],
+                                  ),
+                            onTap: hasVideo
+                                ? () => _showGuide(raw, display)
                                 : null,
                           );
                         },

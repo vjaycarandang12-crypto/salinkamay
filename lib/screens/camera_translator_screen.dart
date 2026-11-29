@@ -9,6 +9,7 @@ import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
 import 'package:salinkamay/utils/language_provider.dart';
+import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Tuning values
@@ -322,6 +323,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   Future<void> _speak() async {
     if (_recognizedWords.isEmpty) return;
+    // Male or female voice, as chosen in Settings.
+    final male = Provider.of<VoiceProvider>(context, listen: false).isMale;
     final ready = await _setupTagalog();
     if (!ready) {
       _showMessage(
@@ -330,6 +333,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       return;
     }
     await _tts.setSpeechRate(TTS_SPEECH_RATE);
+    final found = await applyVoiceGender(_tts, male: male);
+    await _tts.setPitch(male && !found ? 0.85 : 1.0);
     final text = _speakNumbers(_buildSpeechText(_recognizedWords));
     if (text.isEmpty) return;
     setState(() => _isSpeaking = true);

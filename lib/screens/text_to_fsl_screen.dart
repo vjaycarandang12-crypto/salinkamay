@@ -6,6 +6,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:video_player/video_player.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/utils/language_provider.dart';
+import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
@@ -27,6 +28,19 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   final SpeechToText _speech = SpeechToText();
   bool _speechReady = false;
   bool _isListening = false;
+  bool _heardPlayed = false;
+
+  /// Play what the mic heard (once per listen), even if no "final" result arrives.
+  void _playHeard() {
+    if (_heardPlayed) return;
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    _heardPlayed = true;
+    // Give the mic a moment to release audio before the videos start.
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) _playSequence(text);
+    });
+  }
 
   VideoPlayerController? _videoPlayerController;
   VideoPlayerController? _idleController;
@@ -43,9 +57,15 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   bool _speakerOn = true;
   bool _ttsReady = false;
 
-  // Slow, young-male-sounding voice: prefer a male voice, slightly lowered pitch.
+  bool? _voiceMale; // voice gender last applied
+
+  // Slow voice, male or female as chosen in Settings.
   Future<void> _setupTts() async {
-    if (_ttsReady) return;
+    final male = Provider.of<VoiceProvider>(context, listen: false).isMale;
+    if (_ttsReady) {
+      if (_voiceMale != male) await _applyVoice(male);
+      return;
+    }
     _ttsReady = true;
     await _tts.awaitSpeakCompletion(true);
     // Use Google's engine if installed; phone-brand engines often sound robotic.
@@ -66,40 +86,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         }
       } catch (_) {}
     }
-    // Google TTS voice names don't say "male", so also match known male voice IDs
-    // (Filipino first, then English).
-    const knownMale = ['fil-ph-x-fid', 'en-us-x-iom', 'en-us-x-iol', 'en-us-x-tpd'];
-    Map? male;
-    try {
-      final voices = (await _tts.getVoices as List?) ?? [];
-      int bestRank = 999;
-      for (final v in voices) {
-        if (v is! Map) continue;
-        final name = '${v['name']}'.toLowerCase();
-        final locale = '${v['locale']}'.toLowerCase();
-        int rank = knownMale.indexWhere((id) => name.startsWith(id));
-        if (rank == -1) {
-          final tagged = (name.contains('male') && !name.contains('female')) ||
-              '${v['gender']}'.toLowerCase() == 'male';
-          if (!tagged) continue;
-          rank = (locale.startsWith('fil') || locale.startsWith('tl')) ? 0 : 50;
-        }
-        // Prefer offline voices so it works without internet.
-        if (name.contains('network')) rank += 10;
-        if (rank < bestRank) {
-          bestRank = rank;
-          male = v;
-        }
-      }
-      if (male != null) {
-        await _tts.setVoice({
-          'name': '${male['name']}',
-          'locale': '${male['locale']}',
-        });
-      }
-    } catch (_) {}
-    // Big pitch shifts sound robotic, so keep it close to normal.
-    await _tts.setPitch(male != null ? 1.0 : 0.85);
+    await _applyVoice(male);
+  }
+
+  Future<void> _applyVoice(bool male) async {
+    _voiceMale = male;
+    final found = await applyVoiceGender(_tts, male: male);
+    // No male voice found: lower the pitch a little (big shifts sound robotic).
+    await _tts.setPitch(male && !found ? 0.85 : 1.0);
   }
 
   String _labelFromAsset(String assetPath) {
@@ -179,6 +173,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     if (_isListening) {
       await _speech.stop();
       if (mounted) setState(() => _isListening = false);
+      _playHeard();
       return;
     }
 
@@ -186,7 +181,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       _speechReady = await _speech.initialize(
         onStatus: (status) {
           if ((status == 'done' || status == 'notListening') && mounted) {
+            final wasListening = _isListening;
             setState(() => _isListening = false);
+            if (wasListening) _playHeard();
           }
         },
         onError: (error) {
@@ -222,6 +219,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
 
     await _tts.stop();
     if (!mounted) return;
+    _heardPlayed = false;
     setState(() => _isListening = true);
 
     await _speech.listen(
@@ -239,9 +237,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         );
         if (result.finalResult) {
           setState(() => _isListening = false);
-          if (result.recognizedWords.trim().isNotEmpty) {
-            _playSequence(result.recognizedWords);
-          }
+          _playHeard();
         }
       },
     );
@@ -304,7 +300,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   ];
 
   /// Tagalog number labels for [n] (matching video file names).
-  /// A label may be "A|B" meaning: use video A if it exists, else B (parts joined by '+').
+  /// Large numbers are signed as the count, then the unit, then the rest
+  /// (100 -> ISA DAAN, 250000 -> DALAWA DAAN LIMAMPU LIBO).
   static List<String> _numberLabels(int n) {
     if (n < 10) return [_ones[n]];
     if (n < 20) return [_teens[n - 10]];
@@ -316,24 +313,17 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       return [_ones[n ~/ 10], _ones[o]];
     }
     const scales = [
-      [1000000000000, 'ISANG TRILYON', 'TRILYON'],
-      [1000000000, 'ISANG BILYON', 'BILYON'],
-      [1000000, 'ISANG MILYON', 'MILYON'],
-      [1000, 'SANLIBO', 'LIBO'],
-      [100, 'SANDAAN', 'DAAN'],
+      [1000000000000, 'TRILYON'],
+      [1000000000, 'BILYON'],
+      [1000000, 'MILYON'],
+      [1000, 'LIBO'],
+      [100, 'DAAN'],
     ];
     for (final s in scales) {
       final unit = s[0] as int;
       if (n >= unit) {
-        final count = n ~/ unit;
         final rest = n % unit;
-        final labels = <String>[];
-        if (count == 1) {
-          labels.add(s[1] as String);
-        } else {
-          labels.addAll(_numberLabels(count));
-          labels.add('${s[2]}|${s[1]}');
-        }
+        final labels = [..._numberLabels(n ~/ unit), s[1] as String];
         if (rest > 0) labels.addAll(_numberLabels(rest));
         return labels;
       }
@@ -341,7 +331,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     return [];
   }
 
-  /// Spoken Tagalog for [n], e.g. 91 -> "siyamnapu't isa", 191 -> "sandaan siyamnapu't isa".
+  /// Spoken Tagalog for [n], e.g. 91 -> "siyamnapu't isa", 191 -> "isang daan siyamnapu't isa".
   static String _numberSpeech(int n) {
     if (n < 10) return _ones[n].toLowerCase();
     if (n < 20) return _teens[n - 10].toLowerCase().replaceAll('-', ' ');
@@ -351,34 +341,52 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       return o == 0 ? t : "$t't ${_ones[o].toLowerCase()}";
     }
     const scales = [
-      [1000000000000, 'isang trilyon', 'trilyon'],
-      [1000000000, 'isang bilyon', 'bilyon'],
-      [1000000, 'isang milyon', 'milyon'],
-      [1000, 'sanlibo', 'libo'],
-      [100, 'sandaan', 'daan'],
+      [1000000000000, 'trilyon'],
+      [1000000000, 'bilyon'],
+      [1000000, 'milyon'],
+      [1000, 'libo'],
+      [100, 'daan'],
     ];
     for (final s in scales) {
       final unit = s[0] as int;
       if (n >= unit) {
-        final count = n ~/ unit;
         final rest = n % unit;
-        String text;
-        if (count == 1) {
-          text = s[1] as String;
-        } else {
-          // Tagalog linker: dalawang libo, anim na daan.
-          final c = _numberSpeech(count);
-          final linked = RegExp(r'[aeiou]$').hasMatch(c)
-              ? '${c}ng'
-              : c.endsWith('n')
-                  ? '${c}g'
-                  : '$c na';
-          text = '$linked ${s[2]}';
-        }
+        // Tagalog linker: isang daan, dalawang libo, anim na daan.
+        final c = _numberSpeech(n ~/ unit);
+        final linked = RegExp(r'[aeiou]$').hasMatch(c)
+            ? '${c}ng'
+            : c.endsWith('n')
+                ? '${c}g'
+                : '$c na';
+        final text = '$linked ${s[1]}';
         return rest > 0 ? '$text ${_numberSpeech(rest)}' : text;
       }
     }
     return '';
+  }
+
+  static const Map<String, int> _tagalogUnits = {
+    'daan': 100, 'libo': 1000, 'milyon': 1000000,
+    'bilyon': 1000000000, 'trilyon': 1000000000000,
+  };
+
+  /// Typed Tagalog count + unit at words[i] ("isang daan", "apat na libo",
+  /// "sandaan"): returns [number, words used], or null.
+  static List<int>? _tagalogNumberAt(List<String> words, int i) {
+    String w(int k) => k < words.length ? words[k].toLowerCase() : '';
+    if (w(i) == 'sandaan') return [100, 1];
+    if (w(i) == 'sanlibo') return [1000, 1];
+    final ones = _ones.map((o) => o.toLowerCase()).toList();
+    int count = -1, next = i + 1;
+    if (w(i).endsWith('ng') && ones.contains(w(i).substring(0, w(i).length - 2))) {
+      count = ones.indexOf(w(i).substring(0, w(i).length - 2)); // isang, dalawang
+    } else if (ones.contains(w(i)) && w(i + 1) == 'na') {
+      count = ones.indexOf(w(i)); // apat na, anim na, siyam na
+      next = i + 2;
+    }
+    final unit = _tagalogUnits[w(next)];
+    if (count < 1 || unit == null) return null;
+    return [count * unit, next - i + 1];
   }
 
   Future<List<String>> _numberAssetPaths(int n) async {
@@ -430,6 +438,13 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     }
 
     for (int i = 0; i < words.length; i++) {
+      // Typed Tagalog hundreds etc. ("ISANG DAAN") -> ISA + DAAN, said "isang daan".
+      final tagalog = _tagalogNumberAt(words, i);
+      if (tagalog != null) {
+        await addNumber(tagalog[0]);
+        i += tagalog[1] - 1;
+        continue;
+      }
       // Typed numbers (e.g. "21", "1,000", "1 million") -> Tagalog number signs.
       final digits = words[i].replaceAll(',', '');
       if (RegExp(r'^\d+$').hasMatch(digits)) {
@@ -657,6 +672,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         labels: videoLabels,
         prefs: prefs,
         manifestOrderLabels: videoLabels,
+        onPlay: _playSequence,
       ),
     );
   }

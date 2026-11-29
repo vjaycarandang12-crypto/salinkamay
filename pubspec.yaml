@@ -44,6 +44,7 @@ dependencies:
   device_info_plus: ^10.1.0
   shared_preferences: ^2.2.2
   speech_to_text: ^7.5.0
+  url_launcher: ^6.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -75,6 +76,7 @@ flutter:
   assets:
       - assets/images/
       - assets/videos/
+      - assets/guides/
       - assets/models/
       - assets/labels.txt
       - assets/clip_labels.txt
