@@ -89,6 +89,14 @@ private const val COLLECTOR_MOTION_START_SPEED = 0.030f
 private const val COLLECTOR_STILL_SPEED = 0.018f
 private const val COLLECTOR_2H_MIN_BOTH_RATIO = 0.6f
 
+// Clip face/body location features appended after the 88 hand features (see buildClipFrame)
+private const val CLIP_FACE_FEATURES = 29
+private const val CLIP_FRAME_SIZE = 88 + CLIP_FACE_FEATURES
+private const val CHEST_BELOW_CHIN = 1.5f      // face heights
+private const val SHOULDER_BELOW_CHIN = 0.6f   // face heights
+private const val SHOULDER_SIDE = 1.3f         // face widths
+private const val FACE_HOLD_MS = 1000L         // keep last face while a hand covers it
+
 class MainActivity : FlutterActivity() {
     private var detectMode = "both" // "both", "static", or "motion"
     private var lastStaticLogTime = 0L
@@ -118,6 +126,8 @@ class MainActivity : FlutterActivity() {
     private val recentMovements = ArrayDeque<Float>()
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
+    private var lastGoodFace: List<Double> = emptyList()
+    private var lastGoodFaceTime = 0L
 
     private var clipInterpreter: Interpreter? = null
     private var clipLabels: List<String> = emptyList()
@@ -301,7 +311,7 @@ class MainActivity : FlutterActivity() {
                 if (currentMode == "record") updateRecordHandChip(landmarks, handednesses)
             }
             if (currentMode == "record" && isRecording && handDetected) {
-                val frameData = normalizeHandLandmarks(landmarks, handednesses)
+                val frameData = if (isClipMode) buildClipFrame(landmarks, handednesses) else normalizeHandLandmarks(landmarks, handednesses)
                 recordedFrames.add(frameData.toList())
 
                 if (!isClipMode) {
@@ -329,7 +339,7 @@ class MainActivity : FlutterActivity() {
             if (isVideoImportActive && handDetected) {
                 val label = getSanitizedLabel()
                 if (label.isNotEmpty()) {
-                    val frameData = normalizeHandLandmarks(landmarks, handednesses)
+                    val frameData = if (isClipMode) buildClipFrame(landmarks, handednesses) else normalizeHandLandmarks(landmarks, handednesses)
                     if (!isClipMode) {
                         recordedFrames.add(frameData.toList())
                         importedSavedCount++
@@ -362,7 +372,7 @@ class MainActivity : FlutterActivity() {
             val now = SystemClock.elapsedRealtime()
 
             if (isSegmentDetectionActive) {
-                val frameData = normalizeHandLandmarks(landmarks, handednesses)
+                val frameData = buildClipFrame(landmarks, handednesses)
 
                 // 1. Maintain 120-frame rolling buffer ONLY when hand is detected
                 if (handDetected) {
@@ -583,6 +593,88 @@ class MainActivity : FlutterActivity() {
         return frameData
     }
 
+    // Clip frame = 88 hand features + 29 face/body location features.
+    // Extra layout: [88..101] left hand, [102..115] right hand, [116] no-face flag (1 = no face info).
+    // Per hand (14): wrist (x,y) and index tip (x,y) relative to the nose, in face widths;
+    // index-tip distance (face widths) to forehead, nose, mouth, chin, est. chest,
+    // screen-left cheek, screen-right cheek, est. screen-left shoulder, est. screen-right shoulder;
+    // hand size (wrist -> middle MCP) / face width (bigger = hand closer to the camera).
+    // Chest and shoulders are estimated from the face, no pose model.
+    private fun buildClipFrame(
+        landmarks: List<List<NormalizedLandmark>>,
+        handednesses: List<List<Category>>
+    ): FloatArray {
+        val frame = normalizeHandLandmarks(landmarks, handednesses).copyOf(CLIP_FRAME_SIZE)
+        val flagIdx = CLIP_FRAME_SIZE - 1
+        frame[flagIdx] = 1f
+
+        val nowMs = SystemClock.elapsedRealtime()
+        val current = faceExpressionHelper?.currentLandmarks ?: emptyList()
+        if (current.size >= 455 * 2) {
+            lastGoodFace = current
+            lastGoodFaceTime = nowMs
+        }
+        if (nowMs - lastGoodFaceTime > FACE_HOLD_MS) return frame
+        val face = lastGoodFace
+        if (face.size < 455 * 2) return frame
+        val upright = lastRotationDegrees == 90 || lastRotationDegrees == 270
+        val w = (if (upright) lastImageHeight else lastImageWidth).toFloat()
+        val h = (if (upright) lastImageWidth else lastImageHeight).toFloat()
+        if (w <= 0f || h <= 0f) return frame
+        val isFrontCamera = (cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA && !isVideoImportActive)
+
+        fun dist(a: Pair<Float, Float>, b: Pair<Float, Float>) =
+            Math.hypot((a.first - b.first).toDouble(), (a.second - b.second).toDouble()).toFloat()
+        fun facePt(i: Int): Pair<Float, Float> {
+            val x = face[i * 2].toFloat()
+            return Pair((if (isFrontCamera) 1f - x else x) * w, face[i * 2 + 1].toFloat() * h)
+        }
+
+        val c1 = facePt(234)
+        val c2 = facePt(454)
+        val faceW = dist(c1, c2)
+        if (faceW < 1e-3f) return frame
+        val nose = facePt(1)
+        val forehead = facePt(10)
+        val chin = facePt(152)
+        val faceH = dist(forehead, chin)
+        val (leftCheek, rightCheek) = if (c1.first <= c2.first) Pair(c1, c2) else Pair(c2, c1)
+        val chest = Pair(chin.first, chin.second + CHEST_BELOW_CHIN * faceH)
+        val shoulderY = chin.second + SHOULDER_BELOW_CHIN * faceH
+        val leftShoulder = Pair(chin.first - SHOULDER_SIDE * faceW, shoulderY)
+        val rightShoulder = Pair(chin.first + SHOULDER_SIDE * faceW, shoulderY)
+        val anchors = listOf(forehead, nose, facePt(13), chin, chest, leftCheek, rightCheek, leftShoulder, rightShoulder)
+
+        frame[flagIdx] = 0f
+        for (i in landmarks.indices) {
+            val hand = landmarks[i]
+            if (hand.size < 21) continue
+            val rawIsLeft = handednesses.getOrNull(i)?.getOrNull(0)?.categoryName() == "Left"
+            val isLeft = if (isFrontCamera) rawIsLeft else !rawIsLeft
+            val base = 88 + (if (isLeft) 0 else 14)
+
+            fun handPt(idx: Int): Pair<Float, Float> {
+                var rx = hand[idx].x()
+                var ry = hand[idx].y()
+                when (lastRotationDegrees) {
+                    90 -> { rx = 1.0f - hand[idx].y(); ry = hand[idx].x() }
+                    270 -> { rx = hand[idx].y(); ry = 1.0f - hand[idx].x() }
+                    180 -> { rx = 1.0f - hand[idx].x(); ry = 1.0f - hand[idx].y() }
+                }
+                return Pair((if (isFrontCamera) 1f - rx else rx) * w, ry * h)
+            }
+            val wrist = handPt(0)
+            val tip = handPt(8)
+            frame[base] = (wrist.first - nose.first) / faceW
+            frame[base + 1] = (wrist.second - nose.second) / faceW
+            frame[base + 2] = (tip.first - nose.first) / faceW
+            frame[base + 3] = (tip.second - nose.second) / faceW
+            anchors.forEachIndexed { k, a -> frame[base + 4 + k] = dist(tip, a) / faceW }
+            frame[base + 13] = dist(wrist, handPt(9)) / faceW
+        }
+        return frame
+    }
+
     private fun calculateHandMovementValue(prev: FloatArray, curr: FloatArray): Float {
         var totalDist = 0f
         var count = 0
@@ -692,7 +784,9 @@ class MainActivity : FlutterActivity() {
             val interpreter = clipInterpreter
             if (interpreter != null) {
                 try {
-                    val input = arrayOf(resampled.toTypedArray())
+                    // Feed only as many features as the deployed model expects (88 for older models)
+                    val featDim = interpreter.getInputTensor(0).shape().last()
+                    val input = arrayOf(resampled.map { it.copyOf(featDim) }.toTypedArray())
                     val output = Array(1) { FloatArray(clipLabels.size.coerceAtLeast(1)) }
                     interpreter.run(input, output)
 
@@ -1934,7 +2028,7 @@ class MainActivity : FlutterActivity() {
 
         if (handDetected) {
             collectorLastHandTime = now
-            val frameData = normalizeHandLandmarks(landmarks, handednesses)
+            val frameData = buildClipFrame(landmarks, handednesses)
             val movement = if (collectorPrevHandFrame != null) calculateCollectorMovement(collectorPrevHandFrame!!, frameData) else 0f
             collectorPrevHandFrame = frameData
 
@@ -2230,7 +2324,7 @@ class MainActivity : FlutterActivity() {
                     }
                     savedNow.add(file)
                     lastSavedFiles = savedNow.toList()
-                    Log.i("MainActivity", "Clip saved successfully for $label: $fileName (${resampled.size}x88)")
+                    Log.i("MainActivity", "Clip saved successfully for $label: $fileName (${resampled.size}x$CLIP_FRAME_SIZE)")
                     if (isTwoHandsMode) {
                         showSaved2HNotification(label)
                     } else {
