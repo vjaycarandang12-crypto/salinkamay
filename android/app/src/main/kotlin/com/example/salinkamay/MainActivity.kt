@@ -91,7 +91,8 @@ private const val COLLECTOR_2H_MIN_BOTH_RATIO = 0.6f
 
 // Clip face/body location features appended after the 88 hand features (see buildClipFrame)
 private const val CLIP_FACE_FEATURES = 29
-private const val CLIP_FRAME_SIZE = 88 + CLIP_FACE_FEATURES
+private const val CLIP_HEAD_FEATURES = 6      // nose x,y, yaw, pitch, roll, no-head flag
+private const val CLIP_FRAME_SIZE = 88 + CLIP_FACE_FEATURES + CLIP_HEAD_FEATURES
 private const val CHEST_BELOW_CHIN = 1.5f      // face heights
 private const val SHOULDER_BELOW_CHIN = 0.6f   // face heights
 private const val SHOULDER_SIDE = 1.3f         // face widths
@@ -196,7 +197,7 @@ class MainActivity : FlutterActivity() {
     private val recordedFrames = mutableListOf<List<Float>>()
     private val faceFrames = mutableListOf<List<Float>>()
     private var isRecording = false
-    private var isClipMode = false
+    private var isClipMode = true // Clip mode on by default in the Dataset Collector
     private var isTwoHandsMode = false
     private var isFaceMode = false
     private var isFlashOn = false
@@ -593,20 +594,25 @@ class MainActivity : FlutterActivity() {
         return frameData
     }
 
-    // Clip frame = 88 hand features + 29 face/body location features.
+    // Clip frame = 88 hand features + 29 face/body location features + 6 head features.
     // Extra layout: [88..101] left hand, [102..115] right hand, [116] no-face flag (1 = no face info).
     // Per hand (14): wrist (x,y) and index tip (x,y) relative to the nose, in face widths;
     // index-tip distance (face widths) to forehead, nose, mouth, chin, est. chest,
     // screen-left cheek, screen-right cheek, est. screen-left shoulder, est. screen-right shoulder;
     // hand size (wrist -> middle MCP) / face width (bigger = hand closer to the camera).
     // Chest and shoulders are estimated from the face, no pose model.
+    // Head (6): [117] nose x, [118] nose y (screen, 0..1), [119] yaw (turn), [120] pitch (nod),
+    // [121] roll (tilt, radians), [122] no-head flag (1 = no head info).
     private fun buildClipFrame(
         landmarks: List<List<NormalizedLandmark>>,
         handednesses: List<List<Category>>
     ): FloatArray {
         val frame = normalizeHandLandmarks(landmarks, handednesses).copyOf(CLIP_FRAME_SIZE)
-        val flagIdx = CLIP_FRAME_SIZE - 1
+        val flagIdx = 88 + CLIP_FACE_FEATURES - 1
+        val headBase = 88 + CLIP_FACE_FEATURES
+        val headFlagIdx = CLIP_FRAME_SIZE - 1
         frame[flagIdx] = 1f
+        frame[headFlagIdx] = 1f
 
         val nowMs = SystemClock.elapsedRealtime()
         val current = faceExpressionHelper?.currentLandmarks ?: emptyList()
@@ -646,6 +652,18 @@ class MainActivity : FlutterActivity() {
         val anchors = listOf(forehead, nose, facePt(13), chin, chest, leftCheek, rightCheek, leftShoulder, rightShoulder)
 
         frame[flagIdx] = 0f
+
+        val e1 = facePt(33)
+        val e2 = facePt(263)
+        val (leftEye, rightEye) = if (e1.first <= e2.first) Pair(e1, e2) else Pair(e2, e1)
+        val eyeMidY = (leftEye.second + rightEye.second) / 2f
+        frame[headBase] = nose.first / w
+        frame[headBase + 1] = nose.second / h
+        frame[headBase + 2] = (nose.first - (leftCheek.first + rightCheek.first) / 2f) / faceW
+        frame[headBase + 3] = if (faceH > 1e-3f) (nose.second - eyeMidY) / faceH else 0f
+        frame[headBase + 4] = Math.atan2((rightEye.second - leftEye.second).toDouble(), (rightEye.first - leftEye.first).toDouble()).toFloat()
+        frame[headFlagIdx] = 0f
+
         for (i in landmarks.indices) {
             val hand = landmarks[i]
             if (hand.size < 21) continue
@@ -673,6 +691,32 @@ class MainActivity : FlutterActivity() {
             frame[base + 13] = dist(wrist, handPt(9)) / faceW
         }
         return frame
+    }
+
+    // For the "Clip saved" log: which face/body spot each hand's index tip was closest to, most often.
+    // Uses the anchor distances written by buildClipFrame. Log only; nothing is saved from this.
+    private fun clipNearSummary(frames: List<FloatArray>): String {
+        if (frames.isEmpty() || frames[0].size < CLIP_FRAME_SIZE) return "near=n/a"
+        val names = listOf("forehead", "nose", "mouth", "chin", "chest", "left cheek", "right cheek", "left shoulder", "right shoulder")
+        val flagIdx = CLIP_FRAME_SIZE - 1
+        val faceFrames = frames.count { it[flagIdx] == 0f }
+        if (faceFrames == 0) return "near=no face"
+
+        fun nearFor(base: Int): String? {
+            val counts = IntArray(names.size)
+            for (f in frames) {
+                if (f[flagIdx] != 0f || f[base + 13] <= 0f) continue // no face, or this hand not seen
+                var best = 0
+                for (k in 1 until names.size) if (f[base + 4 + k] < f[base + 4 + best]) best = k
+                counts[best]++
+            }
+            val top = counts.indices.maxByOrNull { counts[it] } ?: return null
+            return if (counts[top] == 0) null else names[top]
+        }
+
+        val parts = listOfNotNull(nearFor(88)?.let { "L=$it" }, nearFor(102)?.let { "R=$it" })
+        val near = if (parts.isEmpty()) "near=?" else "near=" + parts.joinToString(", ")
+        return "$near (face in $faceFrames/${frames.size} frames)"
     }
 
     private fun calculateHandMovementValue(prev: FloatArray, curr: FloatArray): Float {
@@ -1466,6 +1510,7 @@ class MainActivity : FlutterActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = circleButtonBg(0x66000000)
+            setIconLabel(this, "ic_folder")
             text = "DATA"
             setOnClickListener { openDatasetManager() }
             visibility = View.GONE
@@ -1490,6 +1535,7 @@ class MainActivity : FlutterActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = circleButtonBg(if (isVideoImportActive) 0xFF2B6BFF.toInt() else 0x66000000)
+            setIconLabel(this, "ic_upload")
             text = "IMPORT"
             setOnClickListener { toggleVideoImport() }
             visibility = View.GONE
@@ -1498,10 +1544,11 @@ class MainActivity : FlutterActivity() {
         timerButton = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(buttonSize, buttonSize).apply { bottomMargin = gap12 }
             gravity = Gravity.CENTER
-            textSize = 12f
+            textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = circleButtonBg(0x66000000)
+            setIconLabel(this, "ic_timer")
             text = "OFF"
             setOnClickListener { cycleTimerOption() }
             visibility = View.GONE
@@ -1514,6 +1561,7 @@ class MainActivity : FlutterActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = circleButtonBg(if (isClipMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            setIconLabel(this, "ic_clip")
             text = "CLIP"
             setOnClickListener { toggleClipMode() }
             visibility = View.GONE
@@ -1526,6 +1574,7 @@ class MainActivity : FlutterActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = circleButtonBg(if (isTwoHandsMode) 0xFF2B6BFF.toInt() else 0x66000000)
+            setIconLabel(this, "ic_hands")
             text = "2H"
             setOnClickListener { toggleTwoHandsMode() }
             visibility = View.GONE
@@ -2126,6 +2175,16 @@ class MainActivity : FlutterActivity() {
             return
         }
 
+        // A few frames stretched to 60 is junk training data (same minimum the translator uses)
+        if (trimmedFrames.size < MIN_CLIP_FRAMES) {
+            Log.e("COLLECTOR", "Clip skip for $label: too short (${trimmedFrames.size} < $MIN_CLIP_FRAMES frames, reason=$reason)")
+            runOnUiThread {
+                Toast.makeText(this, "Too short, sign again / Masyadong maikli, ulitin", Toast.LENGTH_SHORT).show()
+            }
+            collectorCooldownUntil = SystemClock.elapsedRealtime() + COLLECTOR_COOLDOWN_MS
+            return
+        }
+
         var finalFramesToSave = trimmedFrames
 
         if (isTwoHandsMode) {
@@ -2182,7 +2241,7 @@ class MainActivity : FlutterActivity() {
                 resampled.forEach { frame -> output.write((frame.joinToString(",") + "\n").toByteArray()) }
             }
             lastSavedFiles = listOf(file)
-            Log.i("COLLECTOR", "Clip saved: label=$label frames=${resampled.size} (raw=${trimmedFrames.size}, final=${finalFramesToSave.size}) file=$fileName reason=$reason")
+            Log.i("COLLECTOR", "Clip saved: label=$label frames=${resampled.size} (raw=${trimmedFrames.size}, final=${finalFramesToSave.size}) file=$fileName reason=$reason ${clipNearSummary(finalFramesToSave)}")
             if (isTwoHandsMode) {
                 showSaved2HNotification(label)
             } else {
@@ -2386,6 +2445,18 @@ class MainActivity : FlutterActivity() {
             setColor(if (active) 0xFF2B6BFF.toInt() else 0x990F172A.toInt())
             setStroke((1.5f * dp).toInt(), if (active) 0xB3FFFFFF.toInt() else 0x55FFFFFF)
         }
+    }
+
+    // Round collector button: icon on top, short label under it
+    private fun setIconLabel(button: TextView, iconName: String) {
+        val dm = resources.displayMetrics
+        button.textSize = 10f
+        val iconId = resources.getIdentifier(iconName, "drawable", packageName)
+        if (iconId != 0) button.setCompoundDrawablesWithIntrinsicBounds(0, iconId, 0, 0)
+        button.compoundDrawablePadding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1f, dm).toInt()
+        // A top icon is drawn at the top padding edge, so pad it down to sit in the circle's middle
+        button.setPadding(0, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10f, dm).toInt(),
+            0, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, dm).toInt())
     }
 
     private fun statusBarHeightPx(): Int {

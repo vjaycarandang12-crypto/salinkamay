@@ -9,17 +9,32 @@ ROOT = r"C:\Salinkamay2Copy"
 folders = [os.path.join(ROOT, "dataset")]
 EXCLUDE = [str(i) for i in range(1, 10)]   # static signs, handled by static model
 
-# Frame = 88 hand features + 29 face/body features (see buildClipFrame in MainActivity.kt).
-# Old 88-column clips are padded with zeros and the no-face flag (last column) set to 1.
+# Frame = 88 hand + 29 face/body + 6 head features (see buildClipFrame in MainActivity.kt).
+# Older clips are padded with zeros and their missing parts flagged:
+#   88 columns  -> no face, no head;  117 columns -> no head.
 HAND_FEATS = 88
-FEATS = 117
-FACE_DROP_RATE = 0.3   # extra training copies of new clips with face info hidden
+FACE_END = 117          # face/body block ends here (no-face flag at 116)
+FACE_FLAG = 116
+HEAD_FLAG = 122
+FEATS = 123
+FACE_DROP_RATE = 0.3    # extra training copies of new clips with face info hidden
+HEAD_DROP_RATE = 0.3    # extra training copies with head info hidden
 
 def hide_face(clip):
     clip = clip.copy()
     clip[:, HAND_FEATS:] = 0
-    clip[:, -1] = 1
+    clip[:, FACE_FLAG] = 1
+    clip[:, HEAD_FLAG] = 1
     return clip
+
+def hide_head(clip):
+    clip = clip.copy()
+    clip[:, FACE_END:] = 0
+    clip[:, HEAD_FLAG] = 1
+    return clip
+
+def pad(clip):
+    return np.pad(clip, ((0, 0), (0, FEATS - clip.shape[1])))
 
 X, y = [], []
 for folder in folders:
@@ -32,7 +47,9 @@ for folder in folders:
         except Exception:
             continue
         if df.shape == (60, HAND_FEATS):
-            X.append(hide_face(np.pad(df.values.astype("float32"), ((0, 0), (0, FEATS - HAND_FEATS)))))
+            X.append(hide_face(pad(df.values.astype("float32"))))
+        elif df.shape == (60, FACE_END):
+            X.append(hide_head(pad(df.values.astype("float32"))))
         elif df.shape == (60, FEATS):
             X.append(df.values.astype("float32"))
         else:
@@ -41,7 +58,8 @@ for folder in folders:
 
 X = np.array(X)
 print("Clips per label:", dict(collections.Counter(y)))
-print("Clips with face info:", int((X[:, :, -1].mean(axis=1) < 1).sum()), "of", len(X))
+print("Clips with face info:", int((X[:, :, FACE_FLAG].mean(axis=1) < 1).sum()), "of", len(X))
+print("Clips with head info:", int((X[:, :, HEAD_FLAG].mean(axis=1) < 1).sum()), "of", len(X))
 
 labels = sorted(set(y))
 idx = {l: i for i, l in enumerate(labels)}
@@ -49,13 +67,16 @@ Y = np.array([idx[l] for l in y])
 
 Xtr, Xte, ytr, yte = train_test_split(X, Y, test_size=0.2, stratify=Y, random_state=42)
 
-# Teach the model to work with and without face info, so labels that only have old clips aren't penalized
+# Teach the model to work with and without face/head info, so labels that only have old clips aren't penalized
 rng = np.random.default_rng(42)
-has_face = Xtr[:, :, -1].mean(axis=1) < 1
-pick = np.where(has_face & (rng.random(len(Xtr)) < FACE_DROP_RATE))[0]
-if len(pick):
-    Xtr = np.concatenate([Xtr, np.array([hide_face(c) for c in Xtr[pick]])])
-    ytr = np.concatenate([ytr, ytr[pick]])
+has_face = Xtr[:, :, FACE_FLAG].mean(axis=1) < 1
+has_head = Xtr[:, :, HEAD_FLAG].mean(axis=1) < 1
+pick_face = np.where(has_face & (rng.random(len(Xtr)) < FACE_DROP_RATE))[0]
+pick_head = np.where(has_head & (rng.random(len(Xtr)) < HEAD_DROP_RATE))[0]
+extra = [hide_face(c) for c in Xtr[pick_face]] + [hide_head(c) for c in Xtr[pick_head]]
+if extra:
+    ytr = np.concatenate([ytr, ytr[pick_face], ytr[pick_head]])
+    Xtr = np.concatenate([Xtr, np.array(extra)])
 
 counts = np.bincount(ytr)
 cw = {i: len(ytr) / (len(counts) * c) for i, c in enumerate(counts)}

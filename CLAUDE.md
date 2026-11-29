@@ -75,7 +75,7 @@ Built in `normalizeHandLandmarks`:
 - `[42:84]` right hand, same
 - `[84:86]` left wrist absolute (x,y), `[86:88]` right wrist absolute (x,y)
 
-Clip frames (collector, translator segments) are 117 wide: `buildClipFrame` appends 29 face/body location features (`[88:102]` left hand, `[102:116]` right hand, `[116]` no-face flag; chest/shoulders estimated from the face). `train_clip.py` pads old 88-column clips with the flag set to 1. At inference the clip input is cut to the model's own feature size, so 88-wide models still work. Static CSVs stay 88.
+Clip frames (collector, translator segments) are 123 wide: `buildClipFrame` appends 29 face/body location features (`[88:102]` left hand, `[102:116]` right hand, `[116]` no-face flag; chest/shoulders estimated from the face), then 6 head features (`[117:119]` nose x,y, `[119]` yaw, `[120]` pitch, `[121]` roll, `[122]` no-head flag). `train_clip.py` pads older 88- and 117-column clips and sets the missing parts' flags to 1. At inference the clip input is cut to the model's own feature size, so 88-wide models still work. Static CSVs stay 88.
 
 Handedness and x-sign are flipped for the front camera; rotation is applied to wrist coords. Any change here must be mirrored in the training scripts (e.g. `prep_clips.py`'s `mirror_clip` assumes this layout), and models must be retrained.
 

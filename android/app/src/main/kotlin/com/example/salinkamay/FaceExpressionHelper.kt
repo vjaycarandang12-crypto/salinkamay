@@ -133,7 +133,7 @@ class FaceExpressionHelper(
                     else -> "Neutral"
                 }
 
-                Log.d(
+                if (VERBOSE_FRAME_LOGS) Log.d(
                     "FaceExpr",
                     "browInnerUp: $browInnerUp, browDownLeft: $browDownLeft, browDownRight: $browDownRight, jawOpen: $jawOpen, smileLeft: $mouthSmileLeft, smileRight: $mouthSmileRight => $detectedLabel"
                 )
