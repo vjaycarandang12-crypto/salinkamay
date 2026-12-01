@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const int HOLD_FRAME_THRESHOLD = 12; // frames a sign must be held to be added
 const double MIN_CONFIDENCE = 0.80; // ignore predictions below this
 const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
-const int MOTION_REPLACE_WINDOW_MS = 2000;
+const int MOTION_REPLACE_WINDOW_MS = 1000; // static letters added this long before a motion started get replaced by it
 const int MOTION_DISPLAY_MS = 1000;
 const int signCooldownMs = 1000;
 
@@ -87,6 +87,41 @@ String _speakNumbers(String text) => text
     .trim();
 
 String displayLabel(String l) => displayNames[l] ?? l;
+
+// English meaning of each word sign, used when the app language is English.
+const Map<String, String> englishNames = {
+  'ABO': 'GRAY', 'AGAHAN': 'BREAKFAST', 'ALAMKO': 'I KNOW', 'ALIN': 'WHICH',
+  'ANAK': 'CHILD', 'ANO': 'WHAT', 'ANONGGINAGAWAMO': 'WHAT ARE YOU DOING',
+  'ANONGPANGALANMO': 'WHAT IS YOUR NAME', 'ARAW': 'DAY', 'ASUL': 'BLUE',
+  'ATE': 'OLDER SISTER', 'BAGYO': 'TYPHOON', 'BAKA': 'MAYBE', 'BAKIT': 'WHY',
+  'BASAHIN': 'READ', 'BERDE': 'GREEN', 'BUHAWI': 'TORNADO', 'BUWAN': 'MONTH',
+  'DALAWANGBUWAN': 'TWO MONTHS', 'DALAWANGLINGGO': 'TWO WEEKS',
+  'DALAWANGTAON': 'TWO YEARS', 'DILAW': 'YELLOW', 'GINTO': 'GOLD',
+  'GURO': 'TEACHER', 'GUSTOMOKUMAIN': 'DO YOU WANT TO EAT',
+  'GUTOMAKO': 'I AM HUNGRY', 'HAPUNAN': 'DINNER', 'HINDI': 'NO',
+  'HINDIKOALAM': 'I DO NOT KNOW', 'HINDIKONAIINTINDIHAN': 'I DO NOT UNDERSTAND',
+  'HIWALAY': 'SEPARATED', 'ILAN': 'HOW MANY', 'INGATKA': 'TAKE CARE',
+  'INUMIN': 'DRINK', 'ISANGBUWAN': 'ONE MONTH', 'ISANGLINGGO': 'ONE WEEK',
+  'ISANGTAON': 'ONE YEAR', 'ITIM': 'BLACK', 'KAHEL': 'ORANGE', 'KAILAN': 'WHEN',
+  'KAMUSTA': 'HELLO', 'KAMUSTAKA': 'HOW ARE YOU', 'KANIN': 'RICE',
+  'KANINONG': 'WHOSE', 'KASAL': 'MARRIED', 'KAYUMANGGI': 'BROWN',
+  'KOMPYUTER': 'COMPUTER', 'KUMAIN': 'EAT', 'KUYA': 'OLDER BROTHER',
+  'LEKTYUR': 'LECTURE', 'LIBRO': 'BOOK', 'LINGGO': 'WEEK', 'LOLA': 'GRANDMOTHER',
+  'LOLO': 'GRANDFATHER', 'MABUTIAKO': 'I AM FINE', 'MABUTINAMAN': 'I AM GOOD',
+  'MAGANDANG UMAGA': 'GOOD MORNING', 'MAGANDANGARAW': 'GOOD DAY',
+  'MAGANDANGGABI': 'GOOD EVENING', 'MAGANDANGHAPON': 'GOOD AFTERNOON',
+  'MAGANDANGTANGHALI': 'GOOD NOON', 'MAGKANO': 'HOW MUCH', 'MAGULANG': 'PARENTS',
+  'MAHUSAYAKO': 'I AM DOING WELL', 'MAMA': 'MOM',
+  'MASAYAAKONGMAKILALAKA': 'NICE TO MEET YOU', 'MGAANAK': 'CHILDREN',
+  'MORENA': 'BROWN-SKINNED', 'NAIINTINDIHANKO': 'I UNDERSTAND', 'NUMERO': 'NUMBER',
+  'OO': 'YES', 'OPO': 'YES', 'PAANO': 'HOW', 'PAARALAN': 'SCHOOL',
+  'PAMILYA': 'FAMILY', 'PAPA': 'DAD', 'PASENSYAKANA': 'SORRY', 'PULA': 'RED',
+  'PUTI': 'WHITE', 'ROSAS': 'PINK', 'SAAN': 'WHERE', 'SALAMAT': 'THANK YOU',
+  'SINO': 'WHO', 'TANGHALIAN': 'LUNCH', 'TAO': 'PERSON', 'TAON': 'YEAR',
+  'TAPOSNA': 'DONE', 'TATLONGBUWAN': 'THREE MONTHS', 'TATLONGTAON': 'THREE YEARS',
+  'TURO': 'TEACH', 'UBE': 'PURPLE', 'ULAN': 'RAIN', 'ULAP': 'CLOUD',
+  'UMINOMNANGTUBIG': 'DRINK WATER', 'UUWINAAKO': 'I AM GOING HOME',
+};
 
 bool _isWordSign(String text) {
   final clean = text.trim();
@@ -160,6 +195,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   // Text-to-speech
   late final FlutterTts _tts;
   bool _isSpeaking = false;
+  bool _autoSpeak = true; // speak each detected sign; on by default
 
   @override
   void initState() {
@@ -173,6 +209,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       duration: const Duration(milliseconds: 200),
     );
     _initTts();
+    SharedPreferences.getInstance().then((prefs) {
+      final on = prefs.getBool('auto_speak') ?? true;
+      if (mounted && on != _autoSpeak) setState(() => _autoSpeak = on);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Always start in S/M (static + motion) mode.
       await _setDetectMode('both', saveToPrefs: false, showToast: false);
@@ -183,6 +223,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       });
     });
   }
+
+  // English mode follows the app language in Settings.
+  bool get _isEnglish =>
+      !Provider.of<LanguageProvider>(context, listen: false).isTagalog;
+  String _label(String l) =>
+      _isEnglish ? (englishNames[l] ?? displayLabel(l)) : displayLabel(l);
+  String _t(String en, String tl) => _isEnglish ? en : tl;
 
   // ---------------------------------------------------------------- TTS
 
@@ -223,6 +270,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     return false;
   }
 
+  Future<bool> _setupEnglish() async {
+    try {
+      await _tts.setLanguage('en-US');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   String _buildSpeechText(List<String> chips) {
     final words = <String>[];
     final letters = StringBuffer();
@@ -249,7 +305,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         }
       }
       final isNumber = int.tryParse(text.trim()) != null;
-      text = displayLabel(text);
+      text = _label(text);
       if (text.trim().isEmpty) {
         flush();
       } else if (text.length == 1 || isNumber) {
@@ -298,7 +354,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         }
       }
       final isNumber = int.tryParse(text.trim()) != null;
-      text = displayLabel(text);
+      text = _label(text);
       if (text.trim().isEmpty) {
         flush();
       } else if (text.length == 1 || isNumber) {
@@ -321,24 +377,51 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     return result;
   }
 
-  Future<void> _speak() async {
-    if (_recognizedWords.isEmpty) return;
+  /// Sets language and voice; returns the text to say for [chips], or null.
+  Future<String?> _prepareSpeech(List<String> chips, {bool showError = true}) async {
     // Male or female voice, as chosen in Settings.
     final male = Provider.of<VoiceProvider>(context, listen: false).isMale;
-    final ready = await _setupTagalog();
+    final english = _isEnglish;
+    final ready = english ? await _setupEnglish() : await _setupTagalog();
     if (!ready) {
-      _showMessage(
-        'Tagalog voice not installed. Install it in Settings > Language > Text-to-speech.',
-      );
-      return;
+      if (showError) {
+        _showMessage(_t(
+          'English voice not installed. Install it in Settings > Language > Text-to-speech.',
+          'Walang Tagalog na boses. I-install ito sa Settings > Language > Text-to-speech.',
+        ));
+      }
+      return null;
     }
     await _tts.setSpeechRate(TTS_SPEECH_RATE);
-    final found = await applyVoiceGender(_tts, male: male);
+    final found = await applyVoiceGender(_tts, male: male, english: english);
     await _tts.setPitch(male && !found ? 0.85 : 1.0);
-    final text = _speakNumbers(_buildSpeechText(_recognizedWords));
-    if (text.isEmpty) return;
+    // English TTS reads digits itself; Tagalog needs them spelled out.
+    final speech = _buildSpeechText(chips);
+    final text = english ? speech : _speakNumbers(speech);
+    return text.isEmpty ? null : text;
+  }
+
+  Future<void> _speak() async {
+    if (_recognizedWords.isEmpty) return;
+    final text = await _prepareSpeech(_recognizedWords);
+    if (text == null || !mounted) return;
     setState(() => _isSpeaking = true);
     await _tts.speak(text);
+  }
+
+  /// Speaks a sign right after it is detected, when the speaker icon is on.
+  Future<void> _speakSign(String chip) async {
+    if (!_autoSpeak) return;
+    final text = await _prepareSpeech([chip], showError: false);
+    if (text == null || !mounted || !_autoSpeak) return;
+    await _tts.speak(text);
+  }
+
+  Future<void> _toggleAutoSpeak() async {
+    setState(() => _autoSpeak = !_autoSpeak);
+    if (!_autoSpeak) await _stopSpeaking();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('auto_speak', _autoSpeak);
   }
 
   Future<void> _stopSpeaking() async {
@@ -369,7 +452,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               }
               final motionConfidence = (event['confidence'] as num?)
                   ?.toDouble();
-              _handleMotionLetter(motion, motionConfidence);
+              final durationMs = (event['durationMs'] as num?)?.toInt() ?? 0;
+              _handleMotionLetter(motion, motionConfidence, durationMs);
               _showClipNotification(
                 isAccepted: true,
                 label: motion,
@@ -503,6 +587,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       } else {
         _recognizedWords.add(chosenLabel + _faceExpression);
       }
+      _speakSign(chosenLabel);
       _autoChipTimes.add(DateTime.now());
       if (_autoChipTimes.length > 5) {
         _autoChipTimes.removeAt(0);
@@ -680,6 +765,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           } else {
             _recognizedWords.add(letter + _faceExpression);
           }
+          _speakSign(letter);
           _autoChipTimes.add(DateTime.now());
           if (_autoChipTimes.length > 5) {
             _autoChipTimes.removeAt(0);
@@ -701,26 +787,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     });
   }
 
-  void _handleMotionLetter(String m, double? confidence) {
+  void _handleMotionLetter(String m, double? confidence, int durationMs) {
     if (_detectMode == 'static') return;
-    List<String> startLetters;
     final lowerM = m.toLowerCase();
-    if (lowerM == 'j') {
-      startLetters = ['I'];
-    } else if (lowerM == 'z') {
-      startLetters = ['V'];
-    } else if (lowerM == 'ñ') {
-      startLetters = ['N', 'U'];
-    } else {
-      startLetters = [];
-    }
 
+    // Static letters added during the motion, or just before it started,
+    // belong to this motion sign and get replaced by it.
     final now = DateTime.now();
-    final recentChipsCount = _autoChipTimes
-        .where(
-          (t) => now.difference(t).inMilliseconds <= MOTION_REPLACE_WINDOW_MS,
-        )
-        .length;
+    final cutoff = now.subtract(
+      Duration(milliseconds: durationMs + MOTION_REPLACE_WINDOW_MS),
+    );
+    final recentChipsCount =
+        _autoChipTimes.where((t) => t.isAfter(cutoff)).length;
 
     setState(() {
       int removed = 0;
@@ -739,7 +817,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             break;
           }
         }
-        if (startLetters.contains(baseText.trim())) {
+        // Only remove static letters/numbers, never spaces or word signs
+        if (baseText.trim().isNotEmpty && !_isWordSign(baseText)) {
           _recognizedWords.removeLast();
           removed++;
         } else {
@@ -758,6 +837,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       } else {
         _recognizedWords.add(letterToAdd + _faceExpression);
       }
+      _speakSign(letterToAdd);
       _detectedLetter = letterToAdd;
       _detectedConfidence = confidence;
       _motionHoldUntil = DateTime.now().add(
@@ -1224,12 +1304,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     String? reason,
     double? confidence,
   }) {
-    final cleanLabel = displayLabel(label);
+    final cleanLabel = _label(label);
     final confPercent = confidence != null ? (confidence * 100).toInt() : 0;
 
     if (isAccepted) {
       return [
-        const TextSpan(text: "Detected: "),
+        TextSpan(text: _t("Detected: ", "Na-detect: ")),
         TextSpan(
           text: cleanLabel,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1243,28 +1323,28 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     if (lowerReason.contains("low conf") ||
         lowerReason.contains("low confidence")) {
       return [
-        const TextSpan(text: "Not sure: "),
+        TextSpan(text: _t("Not sure: ", "Hindi sigurado: ")),
         TextSpan(
           text: cleanLabel,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        TextSpan(text: " ($confPercent%). Try again, signing slowly."),
+        TextSpan(text: _t(" ($confPercent%). Try again, signing slowly.", " ($confPercent%). Ulitin nang dahan-dahan.")),
       ];
     } else if (lowerReason.contains("too short")) {
-      return [const TextSpan(text: "Sign too short. Sign it a little slower.")];
+      return [TextSpan(text: _t("Sign too short. Sign it a little slower.", "Masyadong maikli. Bagalan nang kaunti."))];
     } else if (lowerReason.contains("too slow") ||
         lowerReason.contains("insufficient wrist travel") ||
         lowerReason.contains("too still") ||
         lowerReason.contains("movement") ||
         lowerReason.contains("travel")) {
       return [
-        const TextSpan(text: "Not enough movement. Move your hand more."),
+        TextSpan(text: _t("Not enough movement. Move your hand more.", "Kulang ang galaw. Igalaw pa ang kamay.")),
       ];
     } else if (lowerReason.contains("start mismatch") ||
         lowerReason.contains("start") ||
         lowerReason.contains("hand shape")) {
       return [
-        const TextSpan(text: "Wrong start hand shape for "),
+        TextSpan(text: _t("Wrong start hand shape for ", "Mali ang simulang hugis ng kamay para sa ")),
         TextSpan(
           text: cleanLabel,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1273,12 +1353,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       ];
     } else {
       return [
-        const TextSpan(text: "Not sure: "),
+        TextSpan(text: _t("Not sure: ", "Hindi sigurado: ")),
         TextSpan(
           text: cleanLabel,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        const TextSpan(text: ". Try again, signing slowly."),
+        TextSpan(text: _t(". Try again, signing slowly.", ". Ulitin nang dahan-dahan.")),
       ];
     }
   }
@@ -1950,13 +2030,26 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 ),
               ],
             ),
-          IconButton(
-            icon: const Icon(
-              Icons.info_outline_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
-            onPressed: () => _showSignsSheet(context),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: Icon(
+                  _autoSpeak ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+                onPressed: _toggleAutoSpeak,
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.info_outline_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+                onPressed: () => _showSignsSheet(context),
+              ),
+            ],
           ),
         ],
       ),
@@ -2059,7 +2152,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _detectedLetter != null ? displayLabel(_detectedLetter!) : '—',
+                  _detectedLetter != null ? _label(_detectedLetter!) : '—',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -2319,7 +2412,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     final isLastQuestion =
                         (index == lastNonSpaceIndex) &&
                         expression == "Questioning";
-                    final formattedText = displayLabel(displayText);
+                    final formattedText = _label(displayText);
                     final textToShow = isLastQuestion
                         ? '$formattedText?'
                         : formattedText;

@@ -20,7 +20,7 @@ class VoiceProvider with ChangeNotifier {
 
 /// Picks a male or female voice for the current language (Filipino first, then
 /// English). Returns true if a matching voice was set.
-Future<bool> applyVoiceGender(FlutterTts tts, {required bool male}) async {
+Future<bool> applyVoiceGender(FlutterTts tts, {required bool male, bool english = false}) async {
   // Google TTS voice names don't say "male"/"female", so also match known voice IDs.
   const knownMale = ['fil-ph-x-fid', 'en-us-x-iom', 'en-us-x-iol', 'en-us-x-tpd'];
   const knownFemale = ['fil-ph-x-fie', 'fil-ph-x-cfc', 'fil-ph-x-fic', 'en-us-x-sfg', 'en-us-x-tpf'];
@@ -34,6 +34,7 @@ Future<bool> applyVoiceGender(FlutterTts tts, {required bool male}) async {
       if (v is! Map) continue;
       final name = '${v['name']}'.toLowerCase();
       final locale = '${v['locale']}'.toLowerCase();
+      if (english && !locale.startsWith('en')) continue;
       int rank = known.indexWhere((id) => name.startsWith(id));
       if (rank == -1) {
         final gender = '${v['gender']}'.toLowerCase();

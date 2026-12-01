@@ -71,7 +71,7 @@ private const val RESAMPLED_FRAMES_COUNT = 60
 private const val IDLE_FRAME_LIMIT = 10
 private const val MIN_SEGMENT_FRAMES = 5
 private const val MIN_CLIP_FRAMES = 9
-private const val MIN_CLIP_TRAVEL = 0.4f
+private const val MIN_CLIP_TRAVEL = 0.05f  // low so small face/chest signs (e.g. MAMA, PULA) aren't rejected
 
 // Motion vs Static Detection Constants
 private const val STILL_THRESHOLD = 0.016f
@@ -79,6 +79,7 @@ private const val MOTION_START_SPEED = 0.032f
 private const val PAUSE_GRACE_MS = 600L
 private const val SETTLE_MS = 400L
 private const val STILL_HOLD_MS = 250L
+private const val PRE_MOTION_LETTERS = 15     // static letters kept from just before a motion starts
 
 // Collector CLIP Recording Constants
 private const val COLLECTOR_MAX_FRAMES = 60
@@ -124,6 +125,7 @@ class MainActivity : FlutterActivity() {
     private var lastMotionTime = 0L
     private var stillStartTime = 0L
     private var motionSegmentEndTime = 0L
+    private var segmentStartTime = 0L
     private val recentMovements = ArrayDeque<Float>()
     private var faceExpressionHelper: FaceExpressionHelper? = null
     private var faceFrameCount = 0L
@@ -411,8 +413,10 @@ class MainActivity : FlutterActivity() {
                         if (movementValue >= MOTION_START_SPEED) {
                             isSegmentCollecting = true
                             lastMotionTime = now
+                            segmentStartTime = now
                             activeSegment.clear()
-                            segmentStaticLetters.clear()
+                            // Keep the handshape seen right before the motion (start-letter check)
+                            while (segmentStaticLetters.size > PRE_MOTION_LETTERS) segmentStaticLetters.removeAt(0)
                             val preRollCount = minOf(5, rollingBuffer.size)
                             val bufferList = rollingBuffer.toList()
                             for (k in (bufferList.size - preRollCount) until bufferList.size) {
@@ -429,6 +433,7 @@ class MainActivity : FlutterActivity() {
                     prevHandFrame = null
                     stillStartTime = 0L
                     recentMovements.clear()
+                    if (!isSegmentCollecting) segmentStaticLetters.clear()
                     if (isSegmentCollecting) {
                         missedFrameCounter++
                         if (missedFrameCounter >= 4) {
@@ -498,8 +503,10 @@ class MainActivity : FlutterActivity() {
                     } else {
                         try {
                             signClassifier?.classify(frameData.copyOfRange(0, 84), landmarks.size)?.let { (letter, confidence) ->
-                                if (isSegmentCollecting) segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
-                                if (confidence >= CONFIDENCE_THRESHOLD) {
+                                segmentStaticLetters.add(if (confidence >= CONFIDENCE_THRESHOLD) letter else "-")
+                                if (!isSegmentCollecting && segmentStaticLetters.size > PRE_MOTION_LETTERS) segmentStaticLetters.removeAt(0)
+                                // Only send static letters while the hand is not in a motion
+                                if (confidence >= CONFIDENCE_THRESHOLD && !isMotionActive) {
                                     predictedLetter = letter
                                     predictedConfidence = confidence
                                     Log.d("MainActivity", "Predicted: $letter ($confidence)")
@@ -854,8 +861,15 @@ class MainActivity : FlutterActivity() {
 
                     Log.i("CLIP", "Prediction: $topLabel ($topProbStr) probs=$probsStr")
                     val frameCount = trimmedSegment.size
-                    val startLetters = segmentStaticLetters.take(10).toList()
-                    val expected = emptyList<String>()
+                    // Handshape just before the motion + first frames of the motion
+                    val startLetters = segmentStaticLetters.take(PRE_MOTION_LETTERS + 10).toList()
+                    // Static letters are only tracked in S/M mode, so only check there
+                    val expected: List<String> = if (detectMode != "both") emptyList() else when (topLabel.uppercase(Locale.ROOT)) {
+                        "J" -> listOf("I")
+                        "Z" -> listOf("V")
+                        "Ñ" -> listOf("N", "U")
+                        else -> emptyList()
+                    }
 
                     var wristTravel = 0f
                     for (k in 0 until trimmedSegment.size - 1) {
@@ -898,10 +912,8 @@ class MainActivity : FlutterActivity() {
 
                     runOnUiThread {
                         if (accepted) {
-                            predictionSink?.success(mapOf("motion" to topLabel, "confidence" to maxProb))
-                            Toast.makeText(this, "Motion: $topLabel (${(maxProb * 100).toInt()}%)", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(this, "CLIP ignored: $topLabel -> $rejectReason", Toast.LENGTH_SHORT).show()
+                            val durationMs = SystemClock.elapsedRealtime() - segmentStartTime
+                            predictionSink?.success(mapOf("motion" to topLabel, "confidence" to maxProb, "durationMs" to durationMs))
                         }
                     }
                 } catch (e: Exception) {

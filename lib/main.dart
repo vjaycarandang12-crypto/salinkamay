@@ -18,7 +18,7 @@ void main() async {
   
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? false;
-  final isTagalog = prefs.getBool('isTagalog') ?? true; // Tagalog on first open
+  final isTagalog = prefs.getBool('isTagalog') ?? false; // English on first open
   final ttsMale = prefs.getBool('ttsMale') ?? true;
 
   runApp(
