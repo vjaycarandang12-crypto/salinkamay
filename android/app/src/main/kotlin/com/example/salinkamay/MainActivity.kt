@@ -26,6 +26,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -840,8 +841,25 @@ class MainActivity : FlutterActivity() {
                     val input = arrayOf(resampled.map { it.copyOf(featDim) }.toTypedArray())
                     val output = Array(1) { FloatArray(clipLabels.size.coerceAtLeast(1)) }
                     interpreter.run(input, output)
+                    var probs = output[0]
 
-                    val probs = output[0]
+                    // Check twice: signs with only old (no-face) clips are recognized better with face info hidden
+                    if (featDim > 88) {
+                        val hidden = arrayOf(resampled.map { f ->
+                            f.copyOf(featDim).also { h ->
+                                for (i in 88 until featDim) h[i] = 0f
+                                if (88 + CLIP_FACE_FEATURES - 1 < featDim) h[88 + CLIP_FACE_FEATURES - 1] = 1f
+                                if (CLIP_FRAME_SIZE - 1 < featDim) h[CLIP_FRAME_SIZE - 1] = 1f
+                            }
+                        }.toTypedArray())
+                        val output2 = Array(1) { FloatArray(clipLabels.size.coerceAtLeast(1)) }
+                        interpreter.run(hidden, output2)
+                        if ((output2[0].maxOrNull() ?: 0f) > (probs.maxOrNull() ?: 0f)) {
+                            Log.d("CLIP", "Using no-face check")
+                            probs = output2[0]
+                        }
+                    }
+
                     var maxIdx = 0
                     var maxProb = probs[0]
                     for (i in 1 until probs.size) {
@@ -1011,14 +1029,15 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "hideCamera" -> {
+                    if (isFlashOn) updateFlash(false)
                     stopCamera()
                     cameraContainer.visibility = View.GONE
                     result.success(null)
                 }
                 "toggleFlash" -> {
                     val enable = call.argument<Boolean>("enable") ?: false
-                    updateFlash(enable)
-                    result.success(null)
+                    val usedScreen = updateFlash(enable)
+                    result.success(if (usedScreen) "screen" else "torch")
                 }
                 "toggleSkeleton" -> {
                     toggleSkeleton()
@@ -1869,18 +1888,26 @@ class MainActivity : FlutterActivity() {
         updateFlash(!isFlashOn)
     }
 
-    private fun updateFlash(enable: Boolean) {
+    /** Returns true when the screen is used as the light (camera has no flash unit). */
+    private fun updateFlash(enable: Boolean): Boolean {
         isFlashOn = enable
+        val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
         try {
-            camera?.cameraControl?.enableTorch(isFlashOn)
+            if (hasFlash) camera?.cameraControl?.enableTorch(isFlashOn)
         } catch (e: Exception) {
             Log.e("MainActivity", "Error setting torch: ${e.message}")
         }
+        val useScreen = isFlashOn && !hasFlash
         runOnUiThread {
+            // Screen light: max brightness while on, back to the system setting when off
+            window.attributes = window.attributes.apply {
+                screenBrightness = if (useScreen) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
             if (::flashButton.isInitialized) {
                 flashButton.background = circleButtonBg(if (isFlashOn) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
+        return useScreen
     }
 
 

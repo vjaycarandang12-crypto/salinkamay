@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salinkamay/utils/app_theme.dart';
+import 'package:salinkamay/screens/guide_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,8 +20,16 @@ class _SplashScreenState extends State<SplashScreen> {
 
   _navigateToHome() async {
     await Future.delayed(const Duration(seconds: 3));
-    if (mounted) {
+    final prefs = await SharedPreferences.getInstance();
+    final guideSeen = prefs.getBool(guideSeenKey) ?? false;
+    if (!mounted) return;
+    if (guideSeen) {
       Navigator.pushReplacementNamed(context, '/home');
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const GuideScreen(firstRun: true)),
+      );
     }
   }
 

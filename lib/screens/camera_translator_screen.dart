@@ -55,6 +55,10 @@ const Map<String, String> displayNames = {
   'TATLONGTAON': 'TATLONG TAON',
   'UMINOMNANGTUBIG': 'UMINOM NANG TUBIG',
   'UUWINAAKO': 'UUWI NA AKO',
+  'GOODMORNING': 'MAGANDANG UMAGA',
+  'MGAANAK': 'MGA ANAK',
+  'SYA': 'SIYA',
+  'PLEASE': 'PAKIUSAP',
 };
 // Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
@@ -87,41 +91,6 @@ String _speakNumbers(String text) => text
     .trim();
 
 String displayLabel(String l) => displayNames[l] ?? l;
-
-// English meaning of each word sign, used when the app language is English.
-const Map<String, String> englishNames = {
-  'ABO': 'GRAY', 'AGAHAN': 'BREAKFAST', 'ALAMKO': 'I KNOW', 'ALIN': 'WHICH',
-  'ANAK': 'CHILD', 'ANO': 'WHAT', 'ANONGGINAGAWAMO': 'WHAT ARE YOU DOING',
-  'ANONGPANGALANMO': 'WHAT IS YOUR NAME', 'ARAW': 'DAY', 'ASUL': 'BLUE',
-  'ATE': 'OLDER SISTER', 'BAGYO': 'TYPHOON', 'BAKA': 'MAYBE', 'BAKIT': 'WHY',
-  'BASAHIN': 'READ', 'BERDE': 'GREEN', 'BUHAWI': 'TORNADO', 'BUWAN': 'MONTH',
-  'DALAWANGBUWAN': 'TWO MONTHS', 'DALAWANGLINGGO': 'TWO WEEKS',
-  'DALAWANGTAON': 'TWO YEARS', 'DILAW': 'YELLOW', 'GINTO': 'GOLD',
-  'GURO': 'TEACHER', 'GUSTOMOKUMAIN': 'DO YOU WANT TO EAT',
-  'GUTOMAKO': 'I AM HUNGRY', 'HAPUNAN': 'DINNER', 'HINDI': 'NO',
-  'HINDIKOALAM': 'I DO NOT KNOW', 'HINDIKONAIINTINDIHAN': 'I DO NOT UNDERSTAND',
-  'HIWALAY': 'SEPARATED', 'ILAN': 'HOW MANY', 'INGATKA': 'TAKE CARE',
-  'INUMIN': 'DRINK', 'ISANGBUWAN': 'ONE MONTH', 'ISANGLINGGO': 'ONE WEEK',
-  'ISANGTAON': 'ONE YEAR', 'ITIM': 'BLACK', 'KAHEL': 'ORANGE', 'KAILAN': 'WHEN',
-  'KAMUSTA': 'HELLO', 'KAMUSTAKA': 'HOW ARE YOU', 'KANIN': 'RICE',
-  'KANINONG': 'WHOSE', 'KASAL': 'MARRIED', 'KAYUMANGGI': 'BROWN',
-  'KOMPYUTER': 'COMPUTER', 'KUMAIN': 'EAT', 'KUYA': 'OLDER BROTHER',
-  'LEKTYUR': 'LECTURE', 'LIBRO': 'BOOK', 'LINGGO': 'WEEK', 'LOLA': 'GRANDMOTHER',
-  'LOLO': 'GRANDFATHER', 'MABUTIAKO': 'I AM FINE', 'MABUTINAMAN': 'I AM GOOD',
-  'MAGANDANG UMAGA': 'GOOD MORNING', 'MAGANDANGARAW': 'GOOD DAY',
-  'MAGANDANGGABI': 'GOOD EVENING', 'MAGANDANGHAPON': 'GOOD AFTERNOON',
-  'MAGANDANGTANGHALI': 'GOOD NOON', 'MAGKANO': 'HOW MUCH', 'MAGULANG': 'PARENTS',
-  'MAHUSAYAKO': 'I AM DOING WELL', 'MAMA': 'MOM',
-  'MASAYAAKONGMAKILALAKA': 'NICE TO MEET YOU', 'MGAANAK': 'CHILDREN',
-  'MORENA': 'BROWN-SKINNED', 'NAIINTINDIHANKO': 'I UNDERSTAND', 'NUMERO': 'NUMBER',
-  'OO': 'YES', 'OPO': 'YES', 'PAANO': 'HOW', 'PAARALAN': 'SCHOOL',
-  'PAMILYA': 'FAMILY', 'PAPA': 'DAD', 'PASENSYAKANA': 'SORRY', 'PULA': 'RED',
-  'PUTI': 'WHITE', 'ROSAS': 'PINK', 'SAAN': 'WHERE', 'SALAMAT': 'THANK YOU',
-  'SINO': 'WHO', 'TANGHALIAN': 'LUNCH', 'TAO': 'PERSON', 'TAON': 'YEAR',
-  'TAPOSNA': 'DONE', 'TATLONGBUWAN': 'THREE MONTHS', 'TATLONGTAON': 'THREE YEARS',
-  'TURO': 'TEACH', 'UBE': 'PURPLE', 'ULAN': 'RAIN', 'ULAP': 'CLOUD',
-  'UMINOMNANGTUBIG': 'DRINK WATER', 'UUWINAAKO': 'I AM GOING HOME',
-};
 
 bool _isWordSign(String text) {
   final clean = text.trim();
@@ -158,6 +127,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   List<Offset> _landmarkFace = [];
   String _faceExpression = "None";
   bool _isFlashOn = false;
+  bool _isScreenLight = false; // no flash unit: screen is used as the light
   bool showSkeleton = true;
   bool _showHand = true;
   bool _showFace = true;
@@ -312,7 +282,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         letters.write(text);
       } else {
         flush();
-        words.add(text);
+        // Lowercase so TTS says words like "WE" instead of spelling "W E"
+        words.add(text.toLowerCase().replaceAll('/', ' or '));
       }
     }
     flush();
@@ -857,7 +828,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   Future<void> _toggleFlash() async {
     setState(() => _isFlashOn = !_isFlashOn);
     try {
-      await _nativeChannel.invokeMethod('toggleFlash', {'enable': _isFlashOn});
+      final res = await _nativeChannel.invokeMethod('toggleFlash', {'enable': _isFlashOn});
+      if (mounted) setState(() => _isScreenLight = _isFlashOn && res == 'screen');
     } catch (e) {
       debugPrint("Failed to toggle flash: $e");
     }
@@ -976,6 +948,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   Future<void> _toggleCameraPower() async {
+    if (_isCameraEnabled && _isFlashOn) await _toggleFlash(); // light off with camera
     setState(() => _isCameraEnabled = !_isCameraEnabled);
     try {
       await _nativeChannel.invokeMethod('toggleCameraActiveState');
@@ -1068,7 +1041,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5FF);
+    final bgColor = _isScreenLight
+        ? Colors.white
+        : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5FF));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -1132,9 +1107,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         Container(
                           padding: const EdgeInsets.only(top: 6),
                           decoration: BoxDecoration(
-                            color: _isDarkUi
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFFF1F5FF),
+                            color: _isScreenLight
+                                ? Colors.white
+                                : _isDarkUi
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF1F5FF),
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(24),
                             ),

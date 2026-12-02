@@ -35,13 +35,103 @@ const Map<String, String> displayNames = {
   'TATLONGTAON': 'TATLONG TAON',
   'UMINOMNANGTUBIG': 'UMINOM NANG TUBIG',
   'UUWINAAKO': 'UUWI NA AKO',
+  'BABAE GIRL': 'BABAE (BATA)',
+  'BABAE WOMAN': 'BABAE (MATANDA)',
+  'LALAKI BOY': 'LALAKI (BATA)',
+  'LALAKI MAN': 'LALAKI (MATANDA)',
+  'PINSAN FEMALE': 'PINSAN (BABAE)',
+  'PINSAN MALE': 'PINSAN (LALAKI)',
+  'PAMANGKIN NIECE': 'PAMANGKIN (BABAE)',
+  'PAMANGKIN NEPHEW': 'PAMANGKIN (LALAKI)',
+  'NABIYUDA WIFE': 'NABIYUDA (BABAE)',
+  'NABIYUDA HUSBAND': 'NABIYUDA (LALAKI)',
+  'MGAANAK': 'MGA ANAK',
+  'SYA': 'SIYA',
+  'PLEASE': 'PAKIUSAP',
 };
 
 String displayLabel(String l) => displayNames[l] ?? l;
 
+// English meaning of each word sign, used when the app language is English.
+const Map<String, String> englishNames = {
+  'ABO': 'GRAY', 'AGAHAN': 'BREAKFAST', 'ALAMKO': 'I KNOW', 'ALIN': 'WHICH',
+  'ANAK': 'CHILD', 'ANO': 'WHAT', 'ANONGGINAGAWAMO': 'WHAT ARE YOU DOING',
+  'ANONGPANGALANMO': 'WHAT IS YOUR NAME', 'ARAW': 'DAY', 'ASUL': 'BLUE',
+  'ATE': 'OLDER SISTER', 'BAGYO': 'TYPHOON', 'BAKA': 'MAYBE', 'BAKIT': 'WHY',
+  'BASAHIN': 'READ', 'BERDE': 'GREEN', 'BUHAWI': 'TORNADO', 'BUWAN': 'MONTH',
+  'DALAWANGBUWAN': 'TWO MONTHS', 'DALAWANGLINGGO': 'TWO WEEKS',
+  'DALAWANGTAON': 'TWO YEARS', 'DILAW': 'YELLOW', 'GINTO': 'GOLD',
+  'GURO': 'TEACHER', 'GUSTOMOKUMAIN': 'DO YOU WANT TO EAT',
+  'GUTOMAKO': 'I AM HUNGRY', 'HAPUNAN': 'DINNER', 'HINDI': 'NO',
+  'HINDIKOALAM': 'I DO NOT KNOW', 'HINDIKONAIINTINDIHAN': 'I DO NOT UNDERSTAND',
+  'HIWALAY': 'SEPARATED', 'ILAN': 'HOW MANY', 'INGATKA': 'TAKE CARE',
+  'INUMIN': 'DRINK', 'ISANGBUWAN': 'ONE MONTH', 'ISANGLINGGO': 'ONE WEEK',
+  'ISANGTAON': 'ONE YEAR', 'ITIM': 'BLACK', 'KAHEL': 'ORANGE', 'KAILAN': 'WHEN',
+  'KAMUSTA': 'HELLO', 'KAMUSTAKA': 'HOW ARE YOU', 'KANIN': 'RICE',
+  'KANINONG': 'WHOSE', 'KASAL': 'MARRIED', 'KAYUMANGGI': 'BROWN',
+  'KOMPYUTER': 'COMPUTER', 'KUMAIN': 'EAT', 'KUYA': 'OLDER BROTHER',
+  'LEKTYUR': 'LECTURE', 'LIBRO': 'BOOK', 'LINGGO': 'WEEK', 'LOLA': 'GRANDMOTHER',
+  'LOLO': 'GRANDFATHER', 'MABUTIAKO': 'I AM FINE', 'MABUTINAMAN': 'I AM GOOD',
+  'MAGANDANG UMAGA': 'GOOD MORNING', 'MAGANDANGARAW': 'GOOD DAY',
+  'MAGANDANGGABI': 'GOOD EVENING', 'MAGANDANGHAPON': 'GOOD AFTERNOON',
+  'MAGANDANGTANGHALI': 'GOOD NOON', 'MAGKANO': 'HOW MUCH', 'MAGULANG': 'PARENTS',
+  'MAHUSAYAKO': 'I AM DOING WELL', 'MAMA': 'MOM',
+  'MASAYAAKONGMAKILALAKA': 'NICE TO MEET YOU', 'MGAANAK': 'CHILDREN',
+  'MORENA': 'BROWN-SKINNED', 'NAIINTINDIHANKO': 'I UNDERSTAND', 'NUMERO': 'NUMBER',
+  'OO': 'YES', 'OPO': 'YES', 'PAANO': 'HOW', 'PAARALAN': 'SCHOOL',
+  'PAMILYA': 'FAMILY', 'PAPA': 'DAD', 'PASENSYAKANA': 'SORRY', 'PULA': 'RED',
+  'PUTI': 'WHITE', 'ROSAS': 'PINK', 'SAAN': 'WHERE', 'SALAMAT': 'THANK YOU',
+  'SINO': 'WHO', 'TANGHALIAN': 'LUNCH', 'TAO': 'PERSON', 'TAON': 'YEAR',
+  'TAPOSNA': 'DONE', 'TATLONGBUWAN': 'THREE MONTHS', 'TATLONGTAON': 'THREE YEARS',
+  'TURO': 'TEACH', 'UBE': 'PURPLE', 'ULAN': 'RAIN', 'ULAP': 'CLOUD',
+  'UMINOMNANGTUBIG': 'DRINK WATER', 'UUWINAAKO': 'I AM GOING HOME',
+  'AKO': 'I', 'IKAW': 'YOU', 'SYA': 'HE/SHE', 'TAYO': 'WE', 'KAMI': 'WE',
+  'SILA': 'THEY', 'KAYO': 'YOU ALL', 'GOODMORNING': 'GOOD MORNING',
+  'PLEASE': 'PLEASE',
+  'SIYA': 'HE/SHE', 'MGA ANAK': 'CHILDREN', 'NANAY': 'MOTHER', 'TATAY': 'FATHER',
+  'AMA-AMA': 'STEPFATHER', 'MADRASTA': 'STEPMOTHER', 'ANAK NA BABAE': 'DAUGHTER',
+  'ANAK NA LALAKI': 'SON', 'APO NA BABAE': 'GRANDDAUGHTER',
+  'APO NA LALAKI': 'GRANDSON', 'BAYAW': 'BROTHER-IN-LAW', 'HIPAG': 'SISTER-IN-LAW',
+  'GINANG': 'MRS.', 'GINOO': 'MR.', 'HIWALAYAN': 'DIVORCE',
+  'KAMAG-ANAK': 'RELATIVE', 'KAPATID NA LALAKI': 'BROTHER',
+  'KAPATID SA LABAS': 'HALF-SIBLING', 'MAGPATIBAY': 'ADOPT',
+  'MAY ASAWA': 'HAS A SPOUSE', 'WALANG ASAWA': 'SINGLE', 'NAKASAL': 'WEDDED',
+  'NABIYUDA HUSBAND': 'WIDOWER', 'NABIYUDA WIFE': 'WIDOW',
+  'PAMANGKIN NEPHEW': 'NEPHEW', 'PAMANGKIN NIECE': 'NIECE',
+  'PANGANGANAK': 'CHILDBIRTH', 'PINSAN FEMALE': 'COUSIN (FEMALE)',
+  'PINSAN MALE': 'COUSIN (MALE)', 'SANGGOL': 'BABY', 'TIYA': 'AUNT',
+  'TIYUHIN': 'UNCLE', 'ULILA': 'ORPHAN', 'BABAE GIRL': 'GIRL',
+  'BABAE WOMAN': 'WOMAN', 'LALAKI BOY': 'BOY', 'LALAKI MAN': 'MAN',
+  'ZERO': 'ZERO',
+};
+
 enum _SortMode { az, za, newest }
 
-enum _LabelCategory { letter, number, word }
+enum _LabelCategory { letter, number, greeting, family, common, emergency, school }
+
+// Word labels per folder; any other word goes to Common Words.
+const Set<String> _greetingWords = {
+  'KAMUSTA', 'KAMUSTAKA', 'MAGANDANG UMAGA', 'MAGANDANGARAW',
+  'MAGANDANGGABI', 'MAGANDANGHAPON', 'MAGANDANGTANGHALI', 'SALAMAT',
+  'INGATKA', 'MASAYAAKONGMAKILALAKA', 'MABUTIAKO', 'MABUTINAMAN',
+  'PASENSYAKANA', 'PLEASE', 'ANONGPANGALANMO',
+};
+const Set<String> _familyWords = {
+  'AMA-AMA', 'ANAK NA BABAE', 'ANAK NA LALAKI', 'ANAK', 'APO NA BABAE',
+  'APO NA LALAKI', 'ATE', 'BAYAW', 'GINANG', 'GINOO', 'HIPAG', 'HIWALAY',
+  'HIWALAYAN', 'KAMAG-ANAK', 'KAPATID NA LALAKI', 'KAPATID SA LABAS',
+  'KASAL', 'KUYA', 'LOLA', 'LOLO', 'MADRASTA', 'MAGPATIBAY', 'MAY ASAWA',
+  'MGA ANAK', 'MGAANAK', 'NABIYUDA HUSBAND', 'NABIYUDA WIFE', 'NAKASAL',
+  'NANAY', 'PAMANGKIN NEPHEW', 'PAMANGKIN NIECE', 'PAMILYA', 'PANGANGANAK',
+  'PINSAN FEMALE', 'PINSAN MALE', 'SANGGOL', 'TATAY', 'TIYA', 'TIYUHIN',
+  'ULILA', 'WALANG ASAWA', 'MAGULANG', 'MAMA', 'PAPA', 'BABAE GIRL',
+  'BABAE WOMAN', 'LALAKI BOY', 'LALAKI MAN',
+};
+const Set<String> _emergencyWords = {'BAGYO', 'BUHAWI'};
+const Set<String> _schoolWords = {
+  'GURO', 'PAARALAN', 'LIBRO', 'BASAHIN', 'LEKTYUR', 'KOMPYUTER', 'TURO',
+  'NUMERO',
+};
 
 // Tagalog number labels (video names) -> numeric value.
 final Map<String, int> _tagalogNumbers = () {
@@ -128,7 +218,12 @@ _LabelCategory _getCategory(String raw) {
   if (display.length == 1) {
     return _LabelCategory.letter;
   }
-  return _LabelCategory.word;
+  final key = raw.trim().toUpperCase();
+  if (_greetingWords.contains(key)) return _LabelCategory.greeting;
+  if (_familyWords.contains(key)) return _LabelCategory.family;
+  if (_emergencyWords.contains(key)) return _LabelCategory.emergency;
+  if (_schoolWords.contains(key)) return _LabelCategory.school;
+  return _LabelCategory.common;
 }
 
 class _SignGroupSection {
@@ -141,8 +236,16 @@ String _groupTitle(BuildContext context, String title) {
   switch (title) {
     case 'Numbers':
       return context.tr('Numbers', 'Mga Numero');
-    case 'Words':
-      return context.tr('Words', 'Mga Salita');
+    case 'Greetings':
+      return context.tr('Greetings', 'Mga Pagbati');
+    case 'Family Words':
+      return context.tr('Family Words', 'Mga Salita sa Pamilya');
+    case 'Common Words':
+      return context.tr('Common Words', 'Mga Karaniwang Salita');
+    case 'Emergency Words':
+      return context.tr('Emergency Words', 'Mga Salita sa Emergency');
+    case 'School-Related Words':
+      return context.tr('School-Related Words', 'Mga Salita sa Paaralan');
     default:
       return title;
   }
@@ -227,6 +330,10 @@ class _SignsSheetState extends State<SignsSheet> {
     );
   }
 
+  // Name shown in the list: English meaning when the app is in English.
+  String _shown(String raw) =>
+      context.tr(englishNames[raw] ?? displayLabel(raw), displayLabel(raw));
+
   List<String> get _filtered {
     return _query.isEmpty
         ? List<String>.from(widget.labels)
@@ -234,28 +341,17 @@ class _SignsSheetState extends State<SignsSheet> {
               .where(
                 (l) =>
                     displayLabel(l).toLowerCase().contains(_query) ||
+                    (englishNames[l]?.toLowerCase().contains(_query) ??
+                        false) ||
                     l.toLowerCase().contains(_query),
               )
               .toList();
   }
 
   List<_SignGroupSection> _getGroupedSections(List<String> labels) {
-    final letters = <String>[];
-    final numbers = <String>[];
-    final words = <String>[];
-
+    final groups = {for (final c in _LabelCategory.values) c: <String>[]};
     for (final l in labels) {
-      switch (_getCategory(l)) {
-        case _LabelCategory.letter:
-          letters.add(l);
-          break;
-        case _LabelCategory.number:
-          numbers.add(l);
-          break;
-        case _LabelCategory.word:
-          words.add(l);
-          break;
-      }
+      groups[_getCategory(l)]!.add(l);
     }
 
     void sortList(List<String> list, {bool isNumber = false}) {
@@ -268,9 +364,7 @@ class _SignsSheetState extends State<SignsSheet> {
           });
         } else {
           list.sort(
-            (a, b) => displayLabel(
-              a,
-            ).toUpperCase().compareTo(displayLabel(b).toUpperCase()),
+            (a, b) => _shown(a).toUpperCase().compareTo(_shown(b).toUpperCase()),
           );
         }
       } else if (_sort == _SortMode.za) {
@@ -282,9 +376,7 @@ class _SignsSheetState extends State<SignsSheet> {
           });
         } else {
           list.sort(
-            (a, b) => displayLabel(
-              b,
-            ).toUpperCase().compareTo(displayLabel(a).toUpperCase()),
+            (a, b) => _shown(b).toUpperCase().compareTo(_shown(a).toUpperCase()),
           );
         }
       } else {
@@ -306,16 +398,22 @@ class _SignsSheetState extends State<SignsSheet> {
       }
     }
 
-    sortList(letters);
-    sortList(numbers, isNumber: true);
-    sortList(words);
-
+    const titles = {
+      _LabelCategory.letter: 'Fingerspelling',
+      _LabelCategory.number: 'Numbers',
+      _LabelCategory.greeting: 'Greetings',
+      _LabelCategory.family: 'Family Words',
+      _LabelCategory.common: 'Common Words',
+      _LabelCategory.emergency: 'Emergency Words',
+      _LabelCategory.school: 'School-Related Words',
+    };
     final result = <_SignGroupSection>[];
-    if (letters.isNotEmpty) {
-      result.add(_SignGroupSection('Fingerspelling', letters));
+    for (final c in _LabelCategory.values) {
+      final list = groups[c]!;
+      if (list.isEmpty) continue;
+      sortList(list, isNumber: c == _LabelCategory.number);
+      result.add(_SignGroupSection(titles[c]!, list));
     }
-    if (numbers.isNotEmpty) result.add(_SignGroupSection('Numbers', numbers));
-    if (words.isNotEmpty) result.add(_SignGroupSection('Words', words));
     return result;
   }
 
@@ -337,7 +435,7 @@ class _SignsSheetState extends State<SignsSheet> {
       for (final sec in shown) {
         if (_query.isNotEmpty) listElements.add(sec.title);
         for (final raw in sec.items) {
-          listElements.add({'raw': raw, 'display': displayLabel(raw)});
+          listElements.add({'raw': raw, 'display': _shown(raw)});
         }
       }
     }
@@ -607,7 +705,10 @@ class _SignsSheetState extends State<SignsSheet> {
                             ),
                             subtitle: raw != display
                                 ? Text(
-                                    raw,
+                                    // English mode: Tagalog name underneath.
+                                    displayLabel(raw) != display
+                                        ? displayLabel(raw)
+                                        : raw,
                                     style: const TextStyle(
                                       color: Colors.white38,
                                       fontSize: 11,

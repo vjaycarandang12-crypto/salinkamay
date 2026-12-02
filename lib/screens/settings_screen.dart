@@ -5,6 +5,7 @@ import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/screens/settings_subpages.dart';
+import 'package:salinkamay/screens/guide_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -109,6 +110,18 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // App Guide Card (all guides or one screen)
+            _buildSettingsCard(
+              child: _buildListTile(
+                context,
+                context.tr('App Guide', 'Gabay sa App'),
+                Icons.help_outline_rounded,
+                const GuideMenuPage(),
+                subtitle: context.tr('How to use the app', 'Paano gamitin ang app'),
               ),
             ),
             const SizedBox(height: 15),
