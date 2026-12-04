@@ -932,6 +932,9 @@ class MainActivity : FlutterActivity() {
                         if (accepted) {
                             val durationMs = SystemClock.elapsedRealtime() - segmentStartTime
                             predictionSink?.success(mapOf("motion" to topLabel, "confidence" to maxProb, "durationMs" to durationMs))
+                        } else {
+                            // Tell the app so it can warn about low-confidence / unrecognized signs
+                            predictionSink?.success(mapOf("clip_ignored" to topLabel, "reason" to rejectReason, "confidence" to maxProb))
                         }
                     }
                 } catch (e: Exception) {
@@ -1038,6 +1041,16 @@ class MainActivity : FlutterActivity() {
                     val enable = call.argument<Boolean>("enable") ?: false
                     val usedScreen = updateFlash(enable)
                     result.success(if (usedScreen) "screen" else "torch")
+                }
+                "hasFlash" -> {
+                    result.success(camera?.cameraInfo?.hasFlashUnit() == true)
+                }
+                "setLights" -> {
+                    setLights(
+                        torch = call.argument<Boolean>("torch") ?: false,
+                        screen = call.argument<Boolean>("screen") ?: false,
+                    )
+                    result.success(null)
                 }
                 "toggleSkeleton" -> {
                     toggleSkeleton()
@@ -1888,26 +1901,29 @@ class MainActivity : FlutterActivity() {
         updateFlash(!isFlashOn)
     }
 
-    /** Returns true when the screen is used as the light (camera has no flash unit). */
+    /** Auto light: flash if the camera has one, else the screen. Returns true when the screen is used. */
     private fun updateFlash(enable: Boolean): Boolean {
-        isFlashOn = enable
         val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
+        setLights(torch = enable && hasFlash, screen = enable && !hasFlash)
+        return enable && !hasFlash
+    }
+
+    /** Turns the camera flash and the screen light (max brightness) on/off separately. */
+    private fun setLights(torch: Boolean, screen: Boolean) {
+        isFlashOn = torch || screen
         try {
-            if (hasFlash) camera?.cameraControl?.enableTorch(isFlashOn)
+            if (camera?.cameraInfo?.hasFlashUnit() == true) camera?.cameraControl?.enableTorch(torch)
         } catch (e: Exception) {
             Log.e("MainActivity", "Error setting torch: ${e.message}")
         }
-        val useScreen = isFlashOn && !hasFlash
         runOnUiThread {
-            // Screen light: max brightness while on, back to the system setting when off
             window.attributes = window.attributes.apply {
-                screenBrightness = if (useScreen) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                screenBrightness = if (screen) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
             if (::flashButton.isInitialized) {
                 flashButton.background = circleButtonBg(if (isFlashOn) 0xFF2B6BFF.toInt() else 0x66000000)
             }
         }
-        return useScreen
     }
 
 

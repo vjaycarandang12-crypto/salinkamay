@@ -170,7 +170,7 @@ const List<GuideSection> guideSections = [
         title: Bi('Camera Buttons', 'Mga Button ng Camera'),
         intro: Bi('These buttons are beside the camera.', 'Nasa tabi ng camera ang mga button na ito.'),
         items: [
-          GuideItem(icon: Icons.flash_on, title: Bi('Flash', 'Flash'), body: Bi('Turns the light on/off. Use it in dark places. If your phone has no front flash, the screen turns bright white to light your face.', 'Ini-on/off ang ilaw. Gamitin sa madilim na lugar. Kung walang front flash ang phone, magiging maliwanag na puti ang screen para mailawan ang mukha mo.')),
+          GuideItem(icon: Icons.flash_on, title: Bi('Flash', 'Flash'), body: Bi('Tap to turn the light on/off. Use it in dark places. If your phone has no front flash, the screen turns bright white to light your face. Press and hold to choose Flash, Screen light, or both.', 'I-tap para i-on/i-off ang ilaw. Gamitin sa madilim na lugar. Kung walang front flash ang phone, magiging maliwanag na puti ang screen para mailawan ang mukha mo. Pindutin nang matagal para pumili ng Flash, Ilaw ng screen, o pareho.')),
           GuideItem(
             icon: Icons.visibility,
             title: Bi('Eye (Tracking lines)', 'Mata (Tracking lines)'),
@@ -207,7 +207,15 @@ const List<GuideSection> guideSections = [
           GuideItem(
             icon: Icons.check_circle_rounded,
             title: Bi('Pop-up messages', 'Mga pop-up na mensahe'),
-            body: Bi('Green = sign accepted. Orange = sign not sure, try again. Blue = mode changed.', 'Berde = tinanggap ang sign. Orange = hindi sigurado, ulitin. Asul = napalitan ang mode.'),
+            body: Bi('Green = sign accepted. Orange = sign not sure or not recognized, try again. Blue = mode changed.', 'Berde = tinanggap ang sign. Orange = hindi sigurado o hindi nakilala, ulitin. Asul = napalitan ang mode.'),
+          ),
+          GuideItem(
+            icon: Icons.warning_amber_rounded,
+            title: Bi('Emergency signs', 'Mga emergency na sign'),
+            body: Bi(
+              'Emergency signs (like BAGYO, BUHAWI) show a red warning and a red word. If the app is not sure, an orange "Possible emergency sign" box appears: ask the person to sign again, or tap Add it if you are sure.',
+              'Ang mga emergency na sign (gaya ng BAGYO, BUHAWI) ay may pulang babala at pulang salita. Kung hindi sigurado ang app, lalabas ang orange na "Posibleng emergency na sign": ipaulit ang sign, o i-tap ang Idagdag kung sigurado ka.',
+            ),
           ),
           GuideItem(
             icon: Icons.touch_app_rounded,

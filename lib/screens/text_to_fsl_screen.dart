@@ -53,8 +53,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
 
   final Map<String, bool> _assetExistenceCache = {};
 
-  // TAG/ENG typing mode. In ENG mode "mother" plays NANAY.
-  bool _englishInput = false;
+  // Typing language follows the English/Tagalog setting in Settings.
+  // In English "mother" plays NANAY.
+  bool get _englishInput => !_isTagalogUi;
 
   // English word/phrase -> sign labels with that meaning.
   static final Map<String, List<String>> _englishToSign = () {
@@ -101,39 +102,33 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     return null;
   }
 
-  void _toggleInputLanguage() {
-    setState(() => _englishInput = !_englishInput);
-    _showSnack(
-      _englishInput ? 'English mode: type in English.' : 'Tagalog mode: type in Tagalog.',
-      _englishInput ? 'English mode: mag-type sa English.' : 'Tagalog mode: mag-type sa Tagalog.',
-    );
-  }
-
   final FlutterTts _tts = FlutterTts();
   bool _speakerOn = true;
   bool _ttsReady = false;
 
-  bool? _voiceMale; // voice gender last applied
+  String? _voiceKey; // gender + language last applied
 
   // Slow voice, male or female as chosen in Settings.
-  Future<void> _setupTts() async {
+  // [english]: ENG mode speaks with an English voice, TAG mode with a Filipino one.
+  Future<void> _setupTts({required bool english}) async {
     final male = Provider.of<VoiceProvider>(context, listen: false).isMale;
-    if (_ttsReady) {
-      if (_voiceMale != male) await _applyVoice(male);
-      return;
+    if (!_ttsReady) {
+      _ttsReady = true;
+      await _tts.awaitSpeakCompletion(true);
+      // Use Google's engine if installed; phone-brand engines often sound robotic.
+      try {
+        final engines = (await _tts.getEngines as List?) ?? [];
+        if (engines.contains('com.google.android.tts')) {
+          await _tts.setEngine('com.google.android.tts');
+        }
+      } catch (_) {}
+      // Too slow makes it choppy/robotic; 0.4 is slow but still natural.
+      await _tts.setSpeechRate(0.4);
     }
-    _ttsReady = true;
-    await _tts.awaitSpeakCompletion(true);
-    // Use Google's engine if installed; phone-brand engines often sound robotic.
-    try {
-      final engines = (await _tts.getEngines as List?) ?? [];
-      if (engines.contains('com.google.android.tts')) {
-        await _tts.setEngine('com.google.android.tts');
-      }
-    } catch (_) {}
-    // Too slow makes it choppy/robotic; 0.4 is slow but still natural.
-    await _tts.setSpeechRate(0.4);
-    for (final tag in ['fil-PH', 'tl-PH', 'en-US']) {
+    final key = '$male-$english';
+    if (_voiceKey == key) return;
+    _voiceKey = key;
+    for (final tag in english ? ['en-US', 'en-GB'] : ['fil-PH', 'tl-PH', 'en-US']) {
       try {
         final ok = await _tts.isLanguageAvailable(tag);
         if (ok == true || ok == 1) {
@@ -142,14 +137,31 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         }
       } catch (_) {}
     }
-    await _applyVoice(male);
-  }
-
-  Future<void> _applyVoice(bool male) async {
-    _voiceMale = male;
-    final found = await applyVoiceGender(_tts, male: male);
-    // No male voice found: lower the pitch a little (big shifts sound robotic).
-    await _tts.setPitch(male && !found ? 0.85 : 1.0);
+    final found = await applyVoiceGender(_tts, male: male, english: english);
+    if (english && !found) {
+      // No male/female English voice found: still switch to an English voice,
+      // otherwise the last Filipino voice keeps reading the English words.
+      try {
+        final voices = (await _tts.getVoices as List?) ?? [];
+        Map? pick;
+        int pickRank = 999;
+        for (final v in voices) {
+          if (v is! Map) continue;
+          final locale = '${v['locale']}'.toLowerCase();
+          if (!locale.startsWith('en')) continue;
+          int rank = locale.startsWith('en-us') ? 0 : 1;
+          if ('${v['name']}'.toLowerCase().contains('network')) rank += 2;
+          if (rank < pickRank) {
+            pickRank = rank;
+            pick = v;
+          }
+        }
+        if (pick != null) {
+          await _tts.setVoice({'name': '${pick['name']}', 'locale': '${pick['locale']}'});
+        }
+      } catch (_) {}
+    }
+    await _tts.setPitch(voicePitch(male: male, found: found));
   }
 
   String _labelFromAsset(String assetPath) {
@@ -166,7 +178,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   Future<void> _toggleSpeaker() async {
     setState(() => _speakerOn = !_speakerOn);
     if (_speakerOn) {
-      await _setupTts();
+      await _setupTts(english: _englishInput);
     } else {
       await _tts.stop();
     }
@@ -490,11 +502,11 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     if (wrong != null) {
       _showSnack(
         _englishInput
-            ? '"$wrong" is Tagalog. Tap ENG to switch to Tagalog mode.'
-            : '"$wrong" is English. Tap TAG to switch to English mode.',
+            ? '"$wrong" is Tagalog. Change the language to Tagalog in Settings.'
+            : '"$wrong" is English. Change the language to English in Settings.',
         _englishInput
-            ? '"$wrong" ay Tagalog. Pindutin ang ENG para sa Tagalog mode.'
-            : '"$wrong" ay English. Pindutin ang TAG para sa English mode.',
+            ? '"$wrong" ay Tagalog. Gawing Tagalog ang wika sa Settings.'
+            : '"$wrong" ay English. Gawing English ang wika sa Settings.',
       );
       return;
     }
@@ -502,7 +514,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     _lastPlayedText = text;
     final currentSeqId = ++_sequenceId;
     await _tts.stop();
-    if (_speakerOn) await _setupTts();
+    // Sign list plays Tagalog labels, so it uses the Tagalog voice.
+    final speakEnglish = _englishInput && checkLanguage;
+    if (_speakerOn) await _setupTts(english: speakEnglish);
 
     final words = text.replaceAll('’', "'").trim().split(RegExp(r'\s+'));
     final List<String> validAssetPaths = [];
@@ -513,7 +527,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       final start = validAssetPaths.length;
       validAssetPaths.addAll(await _numberAssetPaths(n));
       for (int k = start; k < validAssetPaths.length; k++) {
-        speakOverride[k] = k == start ? _numberSpeech(n) : null;
+        // English voice reads digits itself; Tagalog needs them in words.
+        speakOverride[k] = k == start ? (speakEnglish ? '$n' : _numberSpeech(n)) : null;
       }
     }
 
@@ -761,7 +776,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     final prefs = await SharedPreferences.getInstance();
     final videoLabels = await _loadVideoLabels();
     if (!context.mounted) return;
-    showModalBottomSheet(
+    // Clear focus so the text box doesn't get it back (and open the keyboard) when the sheet closes
+    FocusManager.instance.primaryFocus?.unfocus();
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -773,6 +790,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         onPlay: (label) => _playSequence(label, checkLanguage: false),
       ),
     );
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   @override
@@ -853,19 +871,6 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                       Icons.replay_rounded,
                       color: Colors.white,
                       size: 26,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildControlButton(
-                    label: 'Typing language',
-                    onPressed: _toggleInputLanguage,
-                    child: Text(
-                      _englishInput ? 'ENG' : 'TAG',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
                     ),
                   ),
                   const SizedBox(height: 12),

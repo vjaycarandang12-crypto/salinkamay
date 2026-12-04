@@ -47,6 +47,14 @@ class SalinkamayApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeProvider.themeMode,
+          // Cap the phone's font size setting so big system fonts don't break the layout
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
+              child: child!,
+            );
+          },
           initialRoute: '/',
           routes: {
             '/': (context) => const SplashScreen(),

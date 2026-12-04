@@ -238,20 +238,35 @@ class HomeScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.tr('WELCOME TO', 'MALIGAYANG PAGDATING SA'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.accentBlue,
+                // Title stays left of the avatar; shrinks instead of running under it
+                SizedBox(
+                  width: 190,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      context.tr('WELCOME TO', 'MALIGAYANG PAGDATING SA'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.accentBlue,
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  'SALINKAMAY!',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                SizedBox(
+                  width: 190,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'SALINKAMAY!',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: isDark ? Colors.white : const Color(0xFF1E293B),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),

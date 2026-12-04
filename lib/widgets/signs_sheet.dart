@@ -48,6 +48,11 @@ const Map<String, String> displayNames = {
   'MGAANAK': 'MGA ANAK',
   'SYA': 'SIYA',
   'PLEASE': 'PAKIUSAP',
+  'EARTHQUAKE': 'LINDOL',
+  'FLOOD': 'BAHA',
+  'LANDSLIDE': 'PAGGUHO NG LUPA',
+  'TYPHOON': 'BAGYO',
+  'VOLCANICERUPTION': 'PAGPUTOK NG BULKAN',
 };
 
 String displayLabel(String l) => displayNames[l] ?? l;
@@ -88,6 +93,8 @@ const Map<String, String> englishNames = {
   'AKO': 'I', 'IKAW': 'YOU', 'SYA': 'HE/SHE', 'TAYO': 'WE', 'KAMI': 'WE',
   'SILA': 'THEY', 'KAYO': 'YOU ALL', 'GOODMORNING': 'GOOD MORNING',
   'PLEASE': 'PLEASE',
+  'EARTHQUAKE': 'EARTHQUAKE', 'FLOOD': 'FLOOD', 'LANDSLIDE': 'LANDSLIDE',
+  'TYPHOON': 'TYPHOON', 'VOLCANICERUPTION': 'VOLCANIC ERUPTION',
   'SIYA': 'HE/SHE', 'MGA ANAK': 'CHILDREN', 'NANAY': 'MOTHER', 'TATAY': 'FATHER',
   'AMA-AMA': 'STEPFATHER', 'MADRASTA': 'STEPMOTHER', 'ANAK NA BABAE': 'DAUGHTER',
   'ANAK NA LALAKI': 'SON', 'APO NA BABAE': 'GRANDDAUGHTER',
@@ -127,7 +134,10 @@ const Set<String> _familyWords = {
   'ULILA', 'WALANG ASAWA', 'MAGULANG', 'MAMA', 'PAPA', 'BABAE GIRL',
   'BABAE WOMAN', 'LALAKI BOY', 'LALAKI MAN',
 };
-const Set<String> _emergencyWords = {'BAGYO', 'BUHAWI'};
+// Emergency signs: shown with a red warning in Camera Translator
+const Set<String> emergencyWords = {
+  'BAGYO', 'BUHAWI', 'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'TYPHOON', 'VOLCANICERUPTION',
+};
 const Set<String> _schoolWords = {
   'GURO', 'PAARALAN', 'LIBRO', 'BASAHIN', 'LEKTYUR', 'KOMPYUTER', 'TURO',
   'NUMERO',
@@ -221,7 +231,7 @@ _LabelCategory _getCategory(String raw) {
   final key = raw.trim().toUpperCase();
   if (_greetingWords.contains(key)) return _LabelCategory.greeting;
   if (_familyWords.contains(key)) return _LabelCategory.family;
-  if (_emergencyWords.contains(key)) return _LabelCategory.emergency;
+  if (emergencyWords.contains(key)) return _LabelCategory.emergency;
   if (_schoolWords.contains(key)) return _LabelCategory.school;
   return _LabelCategory.common;
 }

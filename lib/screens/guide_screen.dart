@@ -114,9 +114,12 @@ class _GuideScreenState extends State<GuideScreen> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 96,
+                    width: 120,
                     child: _index > 0
-                        ? TextButton(onPressed: () => _go(-1), child: Text(context.tr('Back', 'Bumalik')))
+                        ? TextButton(
+                            onPressed: () => _go(-1),
+                            child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.tr('Back', 'Bumalik'))),
+                          )
                         : null,
                   ),
                   Expanded(
@@ -127,7 +130,7 @@ class _GuideScreenState extends State<GuideScreen> {
                     ),
                   ),
                   SizedBox(
-                    width: 96,
+                    width: 120,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentBlue,
@@ -135,7 +138,10 @@ class _GuideScreenState extends State<GuideScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                       onPressed: () => _go(1),
-                      child: Text(isLast ? context.tr('Done', 'Tapos') : context.tr('Next', 'Susunod')),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(isLast ? context.tr('Done', 'Tapos') : context.tr('Next', 'Susunod')),
+                      ),
                     ),
                   ),
                 ],

@@ -8,6 +8,7 @@ from tensorflow.keras import layers, models
 ROOT = r"C:\Salinkamay2Copy"
 folders = [os.path.join(ROOT, "dataset")]
 EXCLUDE = [str(i) for i in range(1, 10)]   # static signs, handled by static model
+EXCLUDE += ["KAMUSTA"]                     # removed from the translator
 
 # Frame = 88 hand + 29 face/body + 6 head features (see buildClipFrame in MainActivity.kt).
 # Older clips are padded with zeros and their missing parts flagged:

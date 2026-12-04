@@ -23,7 +23,10 @@ class VoiceProvider with ChangeNotifier {
 Future<bool> applyVoiceGender(FlutterTts tts, {required bool male, bool english = false}) async {
   // Google TTS voice names don't say "male"/"female", so also match known voice IDs.
   const knownMale = ['fil-ph-x-fid', 'en-us-x-iom', 'en-us-x-iol', 'en-us-x-tpd'];
-  const knownFemale = ['fil-ph-x-fie', 'fil-ph-x-cfc', 'fil-ph-x-fic', 'en-us-x-sfg', 'en-us-x-tpf'];
+  const knownFemale = [
+    'fil-ph-x-fie', 'fil-ph-x-cfc', 'fil-ph-x-fic',
+    'en-us-x-sfg', 'en-us-x-tpf', 'en-us-x-iob', 'en-us-x-iog', 'en-us-x-tpc',
+  ];
   final known = male ? knownMale : knownFemale;
   final want = male ? 'male' : 'female';
   Map? best;
@@ -38,11 +41,13 @@ Future<bool> applyVoiceGender(FlutterTts tts, {required bool male, bool english 
       int rank = known.indexWhere((id) => name.startsWith(id));
       if (rank == -1) {
         final gender = '${v['gender']}'.toLowerCase();
+        // Samsung engine names voices "...smtf..." (female) / "...smtm..." (male).
         final tagged = male
-            ? (name.contains('male') && !name.contains('female')) || gender == want
-            : name.contains('female') || gender == want;
+            ? (name.contains('male') && !name.contains('female')) || gender == want || name.contains('smtm')
+            : name.contains('female') || gender == want || name.contains('smtf');
         if (!tagged) continue;
         rank = (locale.startsWith('fil') || locale.startsWith('tl')) ? 20 : 50;
+        if (english && locale.startsWith('en-us')) rank -= 5; // US English first
       }
       // Prefer offline voices so it works without internet.
       if (name.contains('network')) rank += 10;
@@ -57,3 +62,8 @@ Future<bool> applyVoiceGender(FlutterTts tts, {required bool male, bool english 
   } catch (_) {}
   return best != null;
 }
+
+/// Pitch to use: 1.0 when the chosen voice was found. If not, the phone's default
+/// voice is used, nudged lower for male / higher for female (big shifts sound robotic).
+double voicePitch({required bool male, required bool found}) =>
+    found ? 1.0 : (male ? 0.85 : 1.15);

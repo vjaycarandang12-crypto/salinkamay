@@ -19,6 +19,7 @@ const double TTS_SPEECH_RATE = 0.4; // flutter_tts: 0.5 is normal speed
 const int MOTION_REPLACE_WINDOW_MS = 1000; // static letters added this long before a motion started get replaced by it
 const int MOTION_DISPLAY_MS = 1000;
 const int signCooldownMs = 1000;
+const double UNRECOGNIZED_CONFIDENCE = 0.40; // rejected motion below this = "not recognized" (no guess shown)
 
 const ambiguousGroups = [
   ['V', '2'],
@@ -59,6 +60,11 @@ const Map<String, String> displayNames = {
   'MGAANAK': 'MGA ANAK',
   'SYA': 'SIYA',
   'PLEASE': 'PAKIUSAP',
+  'EARTHQUAKE': 'LINDOL',
+  'FLOOD': 'BAHA',
+  'LANDSLIDE': 'PAGGUHO NG LUPA',
+  'TYPHOON': 'BAGYO',
+  'VOLCANICERUPTION': 'PAGPUTOK NG BULKAN',
 };
 // Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
@@ -127,7 +133,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   List<Offset> _landmarkFace = [];
   String _faceExpression = "None";
   bool _isFlashOn = false;
-  bool _isScreenLight = false; // no flash unit: screen is used as the light
+  // Emergency warning banner (null = hidden). Unsure = low confidence, user must confirm.
+  String? _emergencyLabel;
+  double? _emergencyConfidence;
+  bool _emergencyUnsure = false;
+
+  bool _isScreenLight = false; // screen used as a light (max brightness, white background)
+  bool _hasFlash = true;
   bool showSkeleton = true;
   bool _showHand = true;
   bool _showFace = true;
@@ -164,6 +176,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   // Text-to-speech
   late final FlutterTts _tts;
+  String? _voiceKey; // gender + language last applied to _tts
   bool _isSpeaking = false;
   bool _autoSpeak = true; // speak each detected sign; on by default
 
@@ -353,6 +366,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     // Male or female voice, as chosen in Settings.
     final male = Provider.of<VoiceProvider>(context, listen: false).isMale;
     final english = _isEnglish;
+    final key = '$male-$english';
+    // Set language and voice only when they change (looking up voices on every sign delays the speech)
+    if (_voiceKey == key) return _speechTextFor(chips, english);
+    if (_voiceKey == null) {
+      // Use Google's engine if installed (same as Text to FSL); phone-brand engines often sound robotic.
+      try {
+        final engines = (await _tts.getEngines as List?) ?? [];
+        if (engines.contains('com.google.android.tts')) {
+          await _tts.setEngine('com.google.android.tts');
+        }
+      } catch (_) {}
+    }
     final ready = english ? await _setupEnglish() : await _setupTagalog();
     if (!ready) {
       if (showError) {
@@ -365,7 +390,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     }
     await _tts.setSpeechRate(TTS_SPEECH_RATE);
     final found = await applyVoiceGender(_tts, male: male, english: english);
-    await _tts.setPitch(male && !found ? 0.85 : 1.0);
+    await _tts.setPitch(voicePitch(male: male, found: found));
+    _voiceKey = key;
+    return _speechTextFor(chips, english);
+  }
+
+  String? _speechTextFor(List<String> chips, bool english) {
     // English TTS reads digits itself; Tagalog needs them spelled out.
     final speech = _buildSpeechText(chips);
     final text = english ? speech : _speakNumbers(speech);
@@ -437,6 +467,13 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             if (clipIgnored != null && clipIgnored.isNotEmpty) {
               final reason = event['reason'] as String?;
               final confidence = (event['confidence'] as num?)?.toDouble();
+              // Possible emergency sign: always warn, and let the user confirm it
+              if (_isEmergency(clipIgnored) &&
+                  (confidence ?? 0) >= UNRECOGNIZED_CONFIDENCE &&
+                  _detectMode != 'static') {
+                _showEmergency(clipIgnored, unsure: true, confidence: confidence);
+                return;
+              }
               _showClipNotification(
                 isAccepted: false,
                 label: clipIgnored,
@@ -575,6 +612,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       );
       _resetHoldLock();
     });
+    if (_isEmergency(chosenLabel)) _showEmergency(chosenLabel, unsure: false);
   }
 
   void _showAmbiguousPopup(List<String> group) {
@@ -821,18 +859,241 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       _hasLostOrChangedSignSinceConfirm = false;
       _resetHoldLock();
     });
+    if (_isEmergency(m)) _showEmergency(m, unsure: false, confidence: confidence);
+  }
+
+  // ------------------------------------------------------ Emergency signs
+
+  bool _isEmergency(String label) => emergencyWords.contains(label.trim().toUpperCase());
+
+  void _showEmergency(String label, {required bool unsure, double? confidence}) {
+    if (!mounted) return;
+    // Don't replace a confirmed warning with an unsure one
+    if (unsure && _emergencyLabel != null && !_emergencyUnsure) return;
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _emergencyLabel = label.trim().toUpperCase();
+      _emergencyUnsure = unsure;
+      _emergencyConfidence = confidence;
+    });
+  }
+
+  void _dismissEmergency() => setState(() => _emergencyLabel = null);
+
+  // "Add it": the user confirms an unsure emergency sign
+  void _confirmEmergency() {
+    final label = _emergencyLabel;
+    if (label == null) return;
+    _addAmbiguousChoice(label); // adds the word and shows the confirmed warning
+  }
+
+  Widget _buildEmergencyBanner() {
+    final label = _emergencyLabel;
+    if (label == null) return const SizedBox.shrink();
+    final unsure = _emergencyUnsure;
+    final percent = _emergencyConfidence != null ? ' (${(_emergencyConfidence! * 100).toInt()}%)' : '';
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: unsure ? const Color(0xFFEA580C) : const Color(0xFFDC2626),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: Colors.red.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(unsure ? Icons.help_rounded : Icons.warning_amber_rounded, color: Colors.white, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      unsure
+                          ? _t('POSSIBLE EMERGENCY SIGN', 'POSIBLENG EMERGENCY NA SIGN')
+                          : _t('EMERGENCY SIGN', 'EMERGENCY NA SIGN'),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1),
+                    ),
+                    Text(
+                      unsure ? '${_label(label)}?$percent' : _label(label),
+                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                tooltip: _t('Dismiss', 'Isara'),
+                onPressed: _dismissEmergency,
+              ),
+            ],
+          ),
+          if (unsure) ...[
+            const SizedBox(height: 4),
+            Text(
+              _t('Not sure. Ask the person to sign it again, or add it if you are sure.',
+                  'Hindi sigurado. Ipaulit ang sign, o idagdag kung sigurado ka.'),
+              style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFFDC2626),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: _confirmEmergency,
+                  child: Text(_t('Add it', 'Idagdag'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _dismissEmergency,
+                  child: Text(_t('Dismiss', 'Isara'), style: const TextStyle(color: Colors.white)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   // ------------------------------------------------------ Native camera controls
 
+  // Tap: turn the light off, or on using the flash (screen light if the phone has no flash)
   Future<void> _toggleFlash() async {
-    setState(() => _isFlashOn = !_isFlashOn);
-    try {
-      final res = await _nativeChannel.invokeMethod('toggleFlash', {'enable': _isFlashOn});
-      if (mounted) setState(() => _isScreenLight = _isFlashOn && res == 'screen');
-    } catch (e) {
-      debugPrint("Failed to toggle flash: $e");
+    if (_isFlashOn || _isScreenLight) {
+      await _setLights(torch: false, screen: false);
+      return;
     }
+    await _checkHasFlash();
+    await _setLights(torch: _hasFlash, screen: !_hasFlash);
+  }
+
+  Future<void> _checkHasFlash() async {
+    try {
+      final res = await _nativeChannel.invokeMethod('hasFlash');
+      if (res is bool && mounted) setState(() => _hasFlash = res);
+    } catch (e) {
+      debugPrint("Failed to check flash: $e");
+    }
+  }
+
+  Future<void> _setLights({required bool torch, required bool screen}) async {
+    setState(() {
+      _isFlashOn = torch && _hasFlash;
+      _isScreenLight = screen;
+    });
+    try {
+      await _nativeChannel.invokeMethod('setLights', {'torch': _isFlashOn, 'screen': screen});
+    } catch (e) {
+      debugPrint("Failed to set lights: $e");
+    }
+  }
+
+  // Hold: choose Flash and/or Screen light
+  Future<void> _showFlashMenu(BuildContext btnContext) async {
+    await _checkHasFlash();
+    if (!mounted || !btnContext.mounted) return;
+    final RenderBox button = btnContext.findRenderObject() as RenderBox;
+    final RenderBox overlay =
+        Overlay.of(btnContext).context.findRenderObject() as RenderBox;
+    final RelativeRect position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        button.localToGlobal(Offset.zero, ancestor: overlay),
+        button.localToGlobal(
+          button.size.bottomRight(Offset.zero),
+          ancestor: overlay,
+        ),
+      ),
+      Offset.zero & overlay.size,
+    );
+
+    Widget row(String label, String? note, bool value, ValueChanged<bool>? onChanged) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: onChanged == null ? Colors.white38 : Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (note != null)
+                  Text(note, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            activeColor: const Color(0xFF2B6BFF),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: onChanged,
+          ),
+        ],
+      );
+    }
+
+    showMenu(
+      context: context,
+      position: position,
+      color: const Color(0xFF1E293B),
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      items: [
+        PopupMenuItem<void>(
+          enabled: false,
+          child: StatefulBuilder(
+            builder: (menuContext, setMenuState) {
+              return SizedBox(
+                width: 180,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    row(
+                      context.tr('Flash', 'Flash'),
+                      _hasFlash ? null : context.tr('Not available', 'Wala sa phone na ito'),
+                      _isFlashOn,
+                      _hasFlash
+                          ? (val) async {
+                              await _setLights(torch: val, screen: _isScreenLight);
+                              setMenuState(() {});
+                            }
+                          : null,
+                    ),
+                    const SizedBox(height: 4),
+                    row(
+                      context.tr('Screen light', 'Ilaw ng screen'),
+                      null,
+                      _isScreenLight,
+                      (val) async {
+                        await _setLights(torch: _isFlashOn, screen: val);
+                        setMenuState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   void _toggleSkeleton() {
@@ -948,7 +1209,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   Future<void> _toggleCameraPower() async {
-    if (_isCameraEnabled && _isFlashOn) await _toggleFlash(); // light off with camera
+    if (_isCameraEnabled && (_isFlashOn || _isScreenLight)) {
+      await _setLights(torch: false, screen: false); // light off with camera
+    }
     setState(() => _isCameraEnabled = !_isCameraEnabled);
     try {
       await _nativeChannel.invokeMethod('toggleCameraActiveState');
@@ -969,9 +1232,30 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   void _deleteLast() {
     if (_isSpeaking) _stopSpeaking();
     setState(() {
-      _recognizedWords.removeLast();
+      final last = _recognizedWords.lastIndexWhere((w) => w.trim().isNotEmpty);
+      if (last < 0) {
+        _recognizedWords.clear(); // only spaces left
+      } else {
+        _removeSignAt(last);
+      }
       _resetHoldLock();
     });
+  }
+
+  /// Removes the sign at [index] with the spaces around it.
+  /// Keeps one space if there are signs on both sides, so they stay separate words.
+  void _removeSignAt(int index) {
+    int start = index;
+    int end = index + 1;
+    while (start > 0 && _recognizedWords[start - 1].trim().isEmpty) {
+      start--;
+    }
+    while (end < _recognizedWords.length && _recognizedWords[end].trim().isEmpty) {
+      end++;
+    }
+    final hadSpace = start < index || end > index + 1;
+    final keepSpace = hadSpace && start > 0 && end < _recognizedWords.length;
+    _recognizedWords.replaceRange(start, end, keepSpace ? const [' '] : const []);
   }
 
   void _clearAll() {
@@ -1029,7 +1313,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   // -------------------------------------------------------------- UI
 
   // Colors for the cards/sheet below the camera, following the app's dark/light mode
-  bool get _isDarkUi => Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+  // Screen light forces light colors so the whole screen gives off light
+  bool get _isDarkUi =>
+      !_isScreenLight && Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
   Color get _cardColor => _isDarkUi ? const Color(0xFF1E293B) : Colors.white;
   Color get _sheetColor => _isDarkUi ? const Color(0xFF0F172A) : Colors.white;
   Color get _textColor => _isDarkUi ? Colors.white : const Color(0xFF1E293B);
@@ -1040,7 +1326,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Provider.of<ThemeProvider>(context).isDarkMode;
+    final isDark = !_isScreenLight && Provider.of<ThemeProvider>(context).isDarkMode;
     final bgColor = _isScreenLight
         ? Colors.white
         : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5FF));
@@ -1118,6 +1404,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                           ),
                           child: Column(
                             children: [
+                              _buildEmergencyBanner(),
                               _buildDetectedSignCard(),
                               _buildRecognizedWordsCard(),
                               const SizedBox(height: 100), // bottom nav clearance
@@ -1251,6 +1538,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
                         child: Column(
                           children: [
+                            _buildEmergencyBanner(),
                             _buildDetectedSignCard(),
                             _buildRecognizedWordsCard(),
                           ],
@@ -1296,6 +1584,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     }
 
     final lowerReason = (reason ?? '').toLowerCase();
+
+    if ((lowerReason.contains("low conf") || lowerReason.contains("low confidence")) &&
+        (confidence ?? 0) < UNRECOGNIZED_CONFIDENCE) {
+      return [TextSpan(text: _t("Sign not recognized. Try again, signing slowly.", "Hindi nakilala ang sign. Ulitin nang dahan-dahan."))];
+    }
 
     if (lowerReason.contains("low conf") ||
         lowerReason.contains("low confidence")) {
@@ -1471,6 +1764,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     ),
                   ],
                 ),
+              ),
+
+            // Screen light: bright white frame over the camera edges (lights the face)
+            if (_isScreenLight && _isCameraEnabled)
+              const Positioned.fill(
+                child: IgnorePointer(child: CustomPaint(painter: _ScreenLightPainter())),
               ),
 
             // Hand Overlay
@@ -1800,11 +2099,20 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildControlButton(
-          icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
-          isActive: _isFlashOn,
-          enabled: _isCameraEnabled,
-          onTap: _toggleFlash,
+        Builder(
+          builder: (btnContext) {
+            return _buildControlButton(
+              icon: _isFlashOn
+                  ? Icons.flash_on
+                  : _isScreenLight
+                      ? Icons.light_mode_rounded
+                      : Icons.flash_off,
+              isActive: _isFlashOn || _isScreenLight,
+              enabled: _isCameraEnabled,
+              onTap: _toggleFlash,
+              onLongPress: () => _showFlashMenu(btnContext),
+            );
+          },
         ),
         const SizedBox(height: 12),
         Builder(
@@ -2273,9 +2581,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                       _isSpeaking ? Icons.stop : Icons.volume_up,
                       size: 20,
                     ),
-                    label: Text(_isSpeaking
-                        ? context.tr('Stop', 'Ihinto')
-                        : context.tr('Speak', 'Bigkasin')),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(_isSpeaking
+                          ? context.tr('Stop', 'Ihinto')
+                          : context.tr('Speak', 'Bigkasin')),
+                    ),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       backgroundColor: const Color(0xFF2B6BFF),
@@ -2297,7 +2608,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                   child: OutlinedButton.icon(
                     onPressed: (isEmpty || lastIsSpace) ? null : _addSpace,
                     icon: const Icon(Icons.space_bar, size: 20),
-                    label: Text(context.tr('Space', 'Espasyo')),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(context.tr('Space', 'Espasyo')),
+                    ),
                     style: _outlinedStyle(disabled: isEmpty || lastIsSpace),
                   ),
                 ),
@@ -2310,7 +2624,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     onPressed: isEmpty ? null : _deleteLast,
                     onLongPress: isEmpty ? null : _clearAll,
                     icon: const Icon(Icons.backspace_outlined, size: 20),
-                    label: Text(context.tr('Delete', 'Burahin')),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(context.tr('Delete', 'Burahin')),
+                    ),
                     style: _outlinedStyle(disabled: isEmpty),
                   ),
                 ),
@@ -2398,7 +2715,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     return GestureDetector(
                       onTap: () {
                         setState(() {
-                          _recognizedWords.removeAt(index);
+                          _removeSignAt(index);
                           _resetHoldLock();
                         });
                       },
@@ -2406,7 +2723,10 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         height: 36,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2B6BFF),
+                          // Emergency signs stand out in red
+                          color: _isEmergency(displayText)
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF2B6BFF),
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Row(
@@ -2469,4 +2789,25 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
+}
+
+/// White frame with a clear rounded window in the middle, like a phone camera's screen flash.
+class _ScreenLightPainter extends CustomPainter {
+  const _ScreenLightPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final window = RRect.fromRectAndRadius(
+      Rect.fromLTRB(size.width * 0.14, size.height * 0.10, size.width * 0.86, size.height * 0.90),
+      const Radius.circular(24),
+    );
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(window);
+    canvas.drawPath(path, Paint()..color = Colors.white.withValues(alpha: 0.9));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
