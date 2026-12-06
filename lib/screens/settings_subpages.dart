@@ -17,9 +17,13 @@ class SettingsSubPageScaffold extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             gradient: isDark ? AppTheme.darkGradient : AppTheme.blueGradient,
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(25),
+              bottomRight: Radius.circular(25),
+            ),
           ),
           child: AppBar(
-            title: Text(title),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded),
               onPressed: () => Navigator.pop(context),

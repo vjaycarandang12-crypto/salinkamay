@@ -49,152 +49,147 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Theme Toggle Card
-            _buildSettingsCard(
-              child: SwitchListTile(
-                secondary: Icon(
-                  isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                  color: isDark ? Colors.amber : AppTheme.primaryBlue,
-                ),
-                title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(isDark
-                    ? context.tr('Switch to Light Mode', 'Lumipat sa Light Mode')
-                    : context.tr('Switch to Dark Mode', 'Lumipat sa Dark Mode')),
-                value: isDark,
-                onChanged: (value) => themeProvider.toggleTheme(),
-                activeColor: AppTheme.accentBlue,
+            // App banner
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+              decoration: BoxDecoration(
+                gradient: isDark ? AppTheme.darkGradient : AppTheme.blueGradient,
+                borderRadius: BorderRadius.circular(20),
               ),
-            ),
-            const SizedBox(height: 15),
-
-            // Language Card (user interface only)
-            _buildSettingsCard(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ListTile(
-                  leading: Icon(Icons.translate_rounded, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
-                  title: Text(context.tr('Language', 'Wika'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        _buildLanguageChip('English', !languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(false)),
-                        _buildLanguageChip('Tagalog', languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(true)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            // Text-to-speech voice (Camera Translator and Text-to-FSL)
-            _buildSettingsCard(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ListTile(
-                  leading: Icon(Icons.record_voice_over_rounded, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
-                  title: Text(context.tr('Voice', 'Boses'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        _buildLanguageChip(context.tr('Male', 'Lalaki'), voiceProvider.isMale, isDark, () => voiceProvider.setMale(true)),
-                        _buildLanguageChip(context.tr('Female', 'Babae'), !voiceProvider.isMale, isDark, () => voiceProvider.setMale(false)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            // App Guide Card (all guides or one screen)
-            _buildSettingsCard(
-              child: _buildListTile(
-                context,
-                context.tr('App Guide', 'Gabay sa App'),
-                Icons.help_outline_rounded,
-                const GuideMenuPage(),
-                subtitle: context.tr('How to use the app', 'Paano gamitin ang app'),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            // About SALINKAMAY Card
-            _buildSettingsCard(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Colors.transparent,
-                  child: Image.asset('assets/images/logo2.png'),
-                ),
-                title: Text(context.tr('About SALINKAMAY', 'Tungkol sa SALINKAMAY'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(context.tr('Version 1.0', 'Bersyon 1.0')),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage())),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            // Main Settings List
-            _buildSettingsCard(
-              child: Column(
+              child: Row(
                 children: [
-                  _buildListTile(context, context.tr('Developers', 'Mga Developer'), Icons.people_outline, const DevelopersPage(), subtitle: 'Team SALINKAMAY, SLSU'),
-                  const Divider(height: 1),
-                  _buildListTile(context, context.tr('Terms and Conditions', 'Mga Tuntunin at Kundisyon'), Icons.description_outlined, const TermsAndConditionsPage()),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Image.asset('assets/images/logo2.png', width: 52, height: 52),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('SALINKAMAY',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.5)),
+                        SizedBox(height: 2),
+                        Text('AI Filipino Sign Language Translator',
+                            style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 22),
 
-            // Contact Us Card
+            _sectionLabel(context.tr('PREFERENCES', 'MGA PREFERENCE'), isDark),
             _buildSettingsCard(
-              child: _buildListTile(context, context.tr('Contact Us', 'Makipag-ugnayan sa Amin'), Icons.contact_support_outlined, const ContactUsPage()),
-            ),
-            
-            const SizedBox(height: 30),
-            
-            Image.asset(
-              'assets/images/logo2.png',
-              width: 100,
-              height: 100,
-            ),
-            Text(
-              'SALINKAMAY',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue,
-                letterSpacing: 1.5,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: _iconBox(
+                        isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                        isDark ? Colors.amber : const Color(0xFF6366F1)),
+                    title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(isDark
+                        ? context.tr('Switch to Light Mode', 'Lumipat sa Light Mode')
+                        : context.tr('Switch to Dark Mode', 'Lumipat sa Dark Mode')),
+                    value: isDark,
+                    onChanged: (value) => themeProvider.toggleTheme(),
+                    activeColor: AppTheme.accentBlue,
+                  ),
+                  const Divider(height: 1, indent: 70),
+                  ListTile(
+                    leading: _iconBox(Icons.translate_rounded, const Color(0xFF0EA5E9)),
+                    title: Text(context.tr('Language', 'Wika'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          _buildLanguageChip('English', !languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(false)),
+                          _buildLanguageChip('Tagalog', languageProvider.isTagalog, isDark, () => languageProvider.setTagalog(true)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 70),
+                  // Text-to-speech voice (Camera Translator and Text-to-FSL)
+                  ListTile(
+                    leading: _iconBox(Icons.record_voice_over_rounded, const Color(0xFF10B981)),
+                    title: Text(context.tr('Voice', 'Boses'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          _buildLanguageChip(context.tr('Male', 'Lalaki'), voiceProvider.isMale, isDark, () => voiceProvider.setMale(true)),
+                          _buildLanguageChip(context.tr('Female', 'Babae'), !voiceProvider.isMale, isDark, () => voiceProvider.setMale(false)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Text('AI Filipino Sign Language Translator', style: TextStyle(fontSize: 12)),
-            const SizedBox(height: 10),
-            Container(height: 2, width: 100, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
-            const SizedBox(height: 20),
-            Text(context.tr('Version 1.0\nLast Updated: November 28, 2026', 'Bersyon 1.0\nHuling Update: November 28, 2026'), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
-            const SizedBox(height: 20),
-            
-            // SLSU Logo placeholder
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.school, size: 40, color: Colors.green),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('SLSU', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
-                    const Text('Southern Luzon State University', style: TextStyle(fontSize: 10)),
-                  ],
-                ),
-              ],
+            const SizedBox(height: 22),
+
+            _sectionLabel(context.tr('HELP & INFO', 'TULONG AT IMPORMASYON'), isDark),
+            _buildSettingsCard(
+              child: Column(
+                children: [
+                  _buildListTile(context, context.tr('App Guide', 'Gabay sa App'), Icons.help_outline_rounded, const GuideMenuPage(),
+                      subtitle: context.tr('How to use the app', 'Paano gamitin ang app'), color: const Color(0xFFF59E0B)),
+                  const Divider(height: 1, indent: 70),
+                  _buildListTile(context, context.tr('About SALINKAMAY', 'Tungkol sa SALINKAMAY'), Icons.info_outline_rounded, const AboutPage(),
+                      subtitle: context.tr('Version 1.0', 'Bersyon 1.0'), color: const Color(0xFF3B82F6)),
+                  const Divider(height: 1, indent: 70),
+                  _buildListTile(context, context.tr('Developers', 'Mga Developer'), Icons.people_outline, const DevelopersPage(),
+                      subtitle: 'Team SALINKAMAY, SLSU', color: const Color(0xFF8B5CF6)),
+                  const Divider(height: 1, indent: 70),
+                  _buildListTile(context, context.tr('Terms and Conditions', 'Mga Tuntunin at Kundisyon'), Icons.description_outlined, const TermsAndConditionsPage(),
+                      color: const Color(0xFF64748B)),
+                  const Divider(height: 1, indent: 70),
+                  _buildListTile(context, context.tr('Contact Us', 'Makipag-ugnayan sa Amin'), Icons.contact_support_outlined, const ContactUsPage(),
+                      color: const Color(0xFFEF4444)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+
+            Center(
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.school, size: 32, color: Colors.green),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('SLSU', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
+                          const Text('Southern Luzon State University', style: TextStyle(fontSize: 10)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(context.tr('Version 1.0\nLast Updated: November 28, 2026', 'Bersyon 1.0\nHuling Update: November 28, 2026'),
+                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                ],
+              ),
             ),
           ],
         ),
@@ -218,19 +213,48 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _sectionLabel(String text, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1.2,
+          color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue,
+        ),
+      ),
+    );
+  }
+
+  Widget _iconBox(IconData icon, Color color) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: color, size: 22),
+    );
+  }
+
   Widget _buildSettingsCard({required Widget child}) {
     return Card(
+      margin: EdgeInsets.zero,
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: child,
     );
   }
 
-  Widget _buildListTile(BuildContext context, String title, IconData icon, Widget page, {String? subtitle}) {
+  Widget _buildListTile(BuildContext context, String title, IconData icon, Widget page, {String? subtitle, Color? color}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ListTile(
-      leading: Icon(icon, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+      leading: _iconBox(icon, color ?? (isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: subtitle != null ? Text(subtitle, style: const TextStyle(fontSize: 12)) : null,
       trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
