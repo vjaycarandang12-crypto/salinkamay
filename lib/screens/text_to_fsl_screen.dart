@@ -192,6 +192,154 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   void initState() {
     super.initState();
     _startIdle();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showIntroGuide();
+    });
+  }
+
+  // Shown every time the screen opens: what Text to FSL is for.
+  Future<void> _showIntroGuide() {
+    final tl = _isTagalogUi;
+    String t(String en, String fil) => tl ? fil : en;
+    // [icon, color, short title, one-line text]
+    final items = <(IconData, Color, String, String)>[
+      (
+        Icons.keyboard_rounded,
+        const Color(0xFF38BDF8),
+        t('Type it', 'I-type'),
+        t('Type a word or sentence. The avatar signs it in FSL.',
+            'Mag-type ng salita o pangungusap. Ime-sign ito ng avatar sa FSL.')
+      ),
+      (
+        Icons.record_voice_over_rounded,
+        const Color(0xFFFBBF24),
+        t('English or Tagalog', 'English o Tagalog'),
+        t('Both work. The voice says each word as the sign plays.',
+            'Parehong gumagana. Sinasabi ng boses ang bawat salita habang nagpe-play ang sign.')
+      ),
+      (
+        Icons.spellcheck_rounded,
+        const Color(0xFFC084FC),
+        t('No sign? Fingerspell', 'Walang sign? Spelling'),
+        t('Words without a sign are spelled letter by letter.',
+            'Ang salitang walang sign ay isa-isang letra ang ime-sign.')
+      ),
+      (
+        Icons.menu_book_rounded,
+        const Color(0xFF34D399),
+        t('Check the list, spell it right', 'Basahin ang list, tamang spelling'),
+        t('Tap the ⓘ button to read the sign list first. Type the word with the correct spelling, or it will not match a sign.',
+            'Pindutin ang ⓘ button para basahin muna ang sign list. I-type nang tama ang spelling, kung hindi ay hindi ito tutugma sa sign.')
+      ),
+    ];
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF1E293B),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF2B6BFF),
+                ),
+                child: const Icon(Icons.sign_language_rounded,
+                    color: Colors.white, size: 34),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                t('What is Text to FSL?', 'Ano ang Text to FSL?'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                t('Turns your text into Filipino Sign Language.',
+                    'Ginagawang Filipino Sign Language ang text mo.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 15),
+              ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final it in items)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: it.$2.withOpacity(0.14),
+                            border: Border.all(color: it.$2, width: 1.2),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(it.$1, color: it.$2, size: 28),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(it.$3,
+                                        style: TextStyle(
+                                            color: it.$2,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 2),
+                                    Text(it.$4,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                            height: 1.3)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2B6BFF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(t('Got it', 'Sige'),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // Idle loop shown while no sign plays. It starts and ends in the rest pose the

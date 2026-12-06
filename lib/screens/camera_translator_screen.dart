@@ -230,18 +230,25 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             'MOTION NA SIGN (salita, parirala)',
             'Simulan lang ang galaw ng kamay. Itatala ng app ang galaw, at kapag huminto at nagpahinga ang kamay mo, babasahin ito bilang isang salita. Huminto sandali sa pagitan ng mga motion sign.',
           ];
+    final modeCard = _isEnglish
+        ? [
+            'S/M BUTTON (detect mode)',
+            'S/M = reads both static and motion signs.\nS = static only.\nM = motion only.\nTap the button to switch. Hold it for details.',
+          ]
+        : [
+            'S/M BUTTON (detect mode)',
+            'S/M = binabasa ang static at motion.\nS = static lang.\nM = motion lang.\nPindutin para magpalit. Pindutin nang matagal para sa detalye.',
+          ];
     final notes = _isEnglish
         ? [
             'Learn the FSL signs first. The camera only translates real Filipino Sign Language, so practice the signs (see the Text to FSL screen) before using the translator.',
             'Careful: some letters (like J, Z, Ñ) and some numbers also move. They are read as motion signs, not static ones. Check the sign list to see which.',
-            'Modes: S/M reads both. S = static only, M = motion only. Hold the S/M button for details.',
             'Tips: good lighting, hands and face inside the frame, plain background.',
             'Detected signs are added to the sentence, and auto-speak reads them aloud.',
           ]
         : [
             'Aralin muna ang mga FSL sign. Tunay na Filipino Sign Language lang ang naisasalin ng camera, kaya magsanay muna sa mga sign (tingnan ang Text to FSL screen) bago gamitin ang translator.',
             'Ingat: may mga letra (tulad ng J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign, hindi static. Tingnan sa sign list kung alin.',
-            'Mode: binabasa ng S/M ang dalawa. S = static lang, M = motion lang. Pindutin nang matagal ang S/M button para sa detalye.',
             'Tips: maliwanag na ilaw, nasa frame ang kamay at mukha, simpleng background.',
             'Idinadagdag ang mga nadetect na sign sa pangungusap, at binabasa ito ng auto-speak.',
           ];
@@ -305,6 +312,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                           Icons.pan_tool_alt_rounded),
                       card(motionCard, const Color(0xFFFBBF24),
                           Icons.waving_hand_rounded),
+                      card(modeCard, const Color(0xFFC084FC),
+                          Icons.tune_rounded),
                       for (final n in notes)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
