@@ -62,6 +62,19 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     final m = <String, List<String>>{};
     void add(String en, String tl) =>
         m.putIfAbsent(en.trim().toUpperCase(), () => []).add(tl);
+    // Extra English words that play the same sign. Add new ones here (sign label -> words).
+    const aliases = <String, List<String>>{
+      'AKO': ['ME', 'MYSELF'],
+      'TAYO': ['US'],
+      'KAMI': ['US'],
+      'SILA': ['THEM'],
+      'KAYO': ['YOU GUYS'],
+    };
+    for (final e in aliases.entries) {
+      for (final en in e.value) {
+        add(en, e.key);
+      }
+    }
     englishNames.forEach((tl, en) {
       // "HE/SHE" -> "he" or "she"; "COUSIN (FEMALE)" -> "cousin female" or "cousin".
       for (final alt in en.replaceAll(RegExp(r'[()]'), '').split('/')) {
@@ -80,23 +93,6 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       for (final label in _englishToSign[phrase.toUpperCase()] ?? const []) {
         final path = await _getValidAssetPath(label);
         if (path != null) return (path, len, phrase.toLowerCase());
-      }
-    }
-    return null;
-  }
-
-  /// First word typed in the other language than the TAG/ENG mode, or null.
-  Future<String?> _otherLanguageWord(List<String> words) async {
-    for (int i = 0; i < words.length; i++) {
-      for (int len = (words.length - i).clamp(1, 4); len >= 1; len--) {
-        final phrase = words.sublist(i, i + len).join(' ');
-        if (phrase.length < 2) continue; // single letters are fingerspelling
-        final isEnglish = _englishToSign.containsKey(phrase.toUpperCase());
-        final isSign = await _getValidAssetPath(phrase) != null;
-        if (_englishInput && isSign && !isEnglish) return phrase;
-        if (!_englishInput && isEnglish && !isSign) {
-          if (await _englishSignAt([phrase], 0) != null) return phrase;
-        }
       }
     }
     return null;
@@ -490,38 +486,26 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     return file;
   }
 
-  Future<void> _playSequence(String text, {bool checkLanguage = true}) async {
+  Future<void> _playSequence(String text,
+      {bool checkLanguage = true, bool fromList = false}) async {
     if (text.trim().isEmpty) return;
-
-    // Word in the other language than TAG/ENG mode: tell the user, play nothing.
-    final wrong = !checkLanguage
-        ? null
-        : await _otherLanguageWord(
-            text.replaceAll('’', "'").trim().split(RegExp(r'\s+')),
-          );
-    if (wrong != null) {
-      _showSnack(
-        _englishInput
-            ? '"$wrong" is Tagalog. Change the language to Tagalog in Settings.'
-            : '"$wrong" is English. Change the language to English in Settings.',
-        _englishInput
-            ? '"$wrong" ay Tagalog. Gawing Tagalog ang wika sa Settings.'
-            : '"$wrong" ay English. Gawing English ang wika sa Settings.',
-      );
-      return;
-    }
 
     _lastPlayedText = text;
     final currentSeqId = ++_sequenceId;
     await _tts.stop();
-    // Sign list plays Tagalog labels, so it uses the Tagalog voice.
-    final speakEnglish = _englishInput && checkLanguage;
+    // Sign list: ENG mode says the English meaning, TAG mode the Tagalog label.
+    final speakEnglish = _englishInput && (checkLanguage || fromList);
     if (_speakerOn) await _setupTts(english: speakEnglish);
 
     final words = text.replaceAll('’', "'").trim().split(RegExp(r'\s+'));
     final List<String> validAssetPaths = [];
     // Index -> text to say for that video (null = say nothing, part of a number).
     final Map<int, String?> speakOverride = {};
+    // Indices said with the English voice (typed English in TAG mode).
+    final Set<int> englishSpoken = {};
+    // Indices said with the Tagalog voice (typed Tagalog in ENG mode).
+    final Set<int> tagalogSpoken = {};
+    var voiceEnglish = speakEnglish;
 
     Future<void> addNumber(int n) async {
       final start = validAssetPaths.length;
@@ -533,11 +517,13 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     }
 
     for (int i = 0; i < words.length; i++) {
-      // ENG mode: English words play their sign and are said in English.
-      if (_englishInput) {
+      // English words play their sign and are said in English (in TAG mode too,
+      // unless the word is itself a Tagalog sign).
+      if (_englishInput || await _getValidAssetPath(words[i]) == null) {
         final en = await _englishSignAt(words, i);
         if (en != null) {
           speakOverride[validAssetPaths.length] = en.$3;
+          englishSpoken.add(validAssetPaths.length);
           validAssetPaths.add(en.$1);
           i += en.$2 - 1;
           continue;
@@ -573,6 +559,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         final phrase =
             await _getValidAssetPath(words.sublist(i, i + len).join(' '));
         if (phrase != null) {
+          tagalogSpoken.add(validAssetPaths.length);
           validAssetPaths.add(phrase);
           used = len;
           break;
@@ -585,6 +572,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       if (words[i].length > 1) {
         final word = await _getValidAssetPath(words[i]);
         if (word != null) {
+          tagalogSpoken.add(validAssetPaths.length);
           validAssetPaths.add(word);
           continue;
         }
@@ -625,6 +613,19 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         await oldController?.dispose();
       }
       return;
+    }
+
+    if (fromList && _englishInput) {
+      for (int k = 0; k < validAssetPaths.length; k++) {
+        if (speakOverride.containsKey(k)) continue;
+        final file = validAssetPaths[k].split('/').last;
+        final dot = file.lastIndexOf('.');
+        final en = englishNames[dot != -1 ? file.substring(0, dot) : file];
+        if (en != null) {
+          englishSpoken.add(k);
+          speakOverride[k] = en.replaceAll(RegExp(r'\s*\(.*?\)'), '').toLowerCase().replaceAll('/', ' or ');
+        }
+      }
     }
 
     Future<void> speech = Future<void>.value();
@@ -689,6 +690,13 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
           ? speakOverride[i]
           : _labelFromAsset(assetPath);
       if (_speakerOn && speakText != null) {
+        final wantEnglish = englishSpoken.contains(i) ||
+            (speakEnglish && !tagalogSpoken.contains(i));
+        if (wantEnglish != voiceEnglish) {
+          await _tts.stop();
+          await _setupTts(english: wantEnglish);
+          voiceEnglish = wantEnglish;
+        }
         speech = _tts.speak(speakText);
       }
 
@@ -787,7 +795,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         prefs: prefs,
         manifestOrderLabels: videoLabels,
         // Sign list plays the sign itself, whatever the TAG/ENG mode.
-        onPlay: (label) => _playSequence(label, checkLanguage: false),
+        onPlay: (label) =>
+            _playSequence(label, checkLanguage: false, fromList: true),
       ),
     );
     FocusManager.instance.primaryFocus?.unfocus();

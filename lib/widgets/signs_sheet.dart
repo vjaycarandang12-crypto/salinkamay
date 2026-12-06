@@ -212,6 +212,36 @@ int? _numberValue(String raw) {
       _tagalogNumbers[display.toUpperCase().replaceAll('’', "'")];
 }
 
+// English words for a number, e.g. 25 -> TWENTY-FIVE, 1000 -> ONE THOUSAND.
+String _englishNumber(int n) {
+  const ones = [
+    'ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT',
+    'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN',
+    'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN',
+  ];
+  const tens = [
+    '', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY',
+    'EIGHTY', 'NINETY',
+  ];
+  if (n < 20) return ones[n];
+  if (n < 100) return tens[n ~/ 10] + (n % 10 == 0 ? '' : '-${ones[n % 10]}');
+  const units = [
+    [1000000000000, 'TRILLION'],
+    [1000000000, 'BILLION'],
+    [1000000, 'MILLION'],
+    [1000, 'THOUSAND'],
+    [100, 'HUNDRED'],
+  ];
+  for (final u in units) {
+    final size = u[0] as int;
+    if (n >= size) {
+      final rest = n % size;
+      return '${_englishNumber(n ~/ size)} ${u[1]}${rest == 0 ? '' : ' ${_englishNumber(rest)}'}';
+    }
+  }
+  return '$n';
+}
+
 // Badge text: numeral for numbers, "#" for million and up, else first letter.
 String _badgeText(String raw, String display) {
   final n = _numberValue(raw);
@@ -341,8 +371,13 @@ class _SignsSheetState extends State<SignsSheet> {
   }
 
   // Name shown in the list: English meaning when the app is in English.
-  String _shown(String raw) =>
-      context.tr(englishNames[raw] ?? displayLabel(raw), displayLabel(raw));
+  String _shown(String raw) {
+    final n = _numberValue(raw);
+    final en = n != null && n >= 0 && int.tryParse(raw.trim()) == null
+        ? _englishNumber(n)
+        : (englishNames[raw] ?? displayLabel(raw));
+    return context.tr(en, displayLabel(raw));
+  }
 
   List<String> get _filtered {
     return _query.isEmpty
@@ -353,6 +388,7 @@ class _SignsSheetState extends State<SignsSheet> {
                     displayLabel(l).toLowerCase().contains(_query) ||
                     (englishNames[l]?.toLowerCase().contains(_query) ??
                         false) ||
+                    _shown(l).toLowerCase().contains(_query) ||
                     l.toLowerCase().contains(_query),
               )
               .toList();
@@ -713,18 +749,6 @@ class _SignsSheetState extends State<SignsSheet> {
                                 fontSize: 15,
                               ),
                             ),
-                            subtitle: raw != display
-                                ? Text(
-                                    // English mode: Tagalog name underneath.
-                                    displayLabel(raw) != display
-                                        ? displayLabel(raw)
-                                        : raw,
-                                    style: const TextStyle(
-                                      color: Colors.white38,
-                                      fontSize: 11,
-                                    ),
-                                  )
-                                : null,
                             trailing: !hasVideo
                                 ? null
                                 : Row(

@@ -197,6 +197,9 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       if (mounted && on != _autoSpeak) setState(() => _autoSpeak = on);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _showDetectionGuide();
+      if (!mounted) return;
       // Always start in S/M (static + motion) mode.
       await _setDetectMode('both', saveToPrefs: false, showToast: false);
       _syncNativeCamera().then((_) {
@@ -205,6 +208,134 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         }
       });
     });
+  }
+
+  Future<void> _showDetectionGuide() {
+    // [title, text] shown as highlighted cards.
+    final staticCard = _isEnglish
+        ? [
+            'STATIC SIGN (letters, numbers)',
+            'Hold one still hand sign in front of the camera. It is read frame by frame and added once it stays steady. Hold it longer to repeat the same sign (e.g. double letters).',
+          ]
+        : [
+            'STATIC NA SIGN (letra, numero)',
+            'Itaas ang isang hand sign nang hindi gumagalaw. Binabasa ito kada frame at idinadagdag kapag steady na. Hawakan nang mas matagal para ulitin ang parehong sign (hal. dobleng letra).',
+          ];
+    final motionCard = _isEnglish
+        ? [
+            'MOTION SIGN (words, phrases)',
+            'Just start moving your hands. The app records the movement, and when your hands stop and rest, it reads the whole motion as one word. Pause briefly between motion signs.',
+          ]
+        : [
+            'MOTION NA SIGN (salita, parirala)',
+            'Simulan lang ang galaw ng kamay. Itatala ng app ang galaw, at kapag huminto at nagpahinga ang kamay mo, babasahin ito bilang isang salita. Huminto sandali sa pagitan ng mga motion sign.',
+          ];
+    final notes = _isEnglish
+        ? [
+            'Learn the FSL signs first. The camera only translates real Filipino Sign Language, so practice the signs (see the Text to FSL screen) before using the translator.',
+            'Careful: some letters (like J, Z, Ñ) and some numbers also move. They are read as motion signs, not static ones. Check the sign list to see which.',
+            'Modes: S/M reads both. S = static only, M = motion only. Hold the S/M button for details.',
+            'Tips: good lighting, hands and face inside the frame, plain background.',
+            'Detected signs are added to the sentence, and auto-speak reads them aloud.',
+          ]
+        : [
+            'Aralin muna ang mga FSL sign. Tunay na Filipino Sign Language lang ang naisasalin ng camera, kaya magsanay muna sa mga sign (tingnan ang Text to FSL screen) bago gamitin ang translator.',
+            'Ingat: may mga letra (tulad ng J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign, hindi static. Tingnan sa sign list kung alin.',
+            'Mode: binabasa ng S/M ang dalawa. S = static lang, M = motion lang. Pindutin nang matagal ang S/M button para sa detalye.',
+            'Tips: maliwanag na ilaw, nasa frame ang kamay at mukha, simpleng background.',
+            'Idinadagdag ang mga nadetect na sign sa pangungusap, at binabasa ito ng auto-speak.',
+          ];
+
+    Widget card(List<String> c, Color color, IconData icon) => Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.15),
+            border: Border.all(color: color, width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(icon, color: color, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(c[0],
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              Text(c[1],
+                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ],
+          ),
+        );
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _t('How Detection Works', 'Paano Gumagana ang Detection'),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      card(staticCard, const Color(0xFF38BDF8),
+                          Icons.pan_tool_alt_rounded),
+                      card(motionCard, const Color(0xFFFBBF24),
+                          Icons.waving_hand_rounded),
+                      for (final n in notes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text('• $n',
+                              style: const TextStyle(
+                                  color: Colors.white70, fontSize: 14)),
+                        ),
+                      const SizedBox(height: 4),
+                      card([
+                        _t('READ THE SIGN LIST FIRST',
+                            'BASAHIN MUNA ANG SIGN LIST'),
+                        _t(
+                            'Tap the ⓘ button at the top to see every sign the app can read and how each one is shown. Only listed signs are detected, so check it before you sign.',
+                            'Pindutin ang ⓘ button sa itaas para makita ang lahat ng sign na kayang basahin ng app at kung paano ito ginagawa. Mga nasa listahan lang ang nadedetect, kaya tingnan muna ito bago mag-sign.'),
+                      ], const Color(0xFF34D399), Icons.menu_book_rounded),
+                    ],
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(_t('Got it', 'Sige')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // English mode follows the app language in Settings.
@@ -748,8 +879,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       }
 
       if (_consecutiveFrames >= HOLD_FRAME_THRESHOLD && !_hasConfirmedCurrent) {
+        // Same sign again (e.g. double letters): only if it is held much longer.
         if (letter == _lastConfirmedSign &&
-            !_hasLostOrChangedSignSinceConfirm) {
+            !_hasLostOrChangedSignSinceConfirm &&
+            (_isWordSign(letter) ||
+                _consecutiveFrames < HOLD_FRAME_THRESHOLD * 2)) {
           return;
         }
 
@@ -1950,30 +2084,28 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
 
     if (mode == 'both') {
       enLine = 'Mode: Static + Motion';
-      tlLine = 'Static at Motion: nakikilala ang hand shape at mga sign na may galaw';
+      tlLine = 'Mode: Static at Motion';
     } else if (mode == 'static') {
       enLine = 'Mode: Static only';
-      tlLine = 'Static lang: hand shape lang ang nakikilala';
+      tlLine = 'Mode: Static lang';
     } else {
       enLine = 'Mode: Motion only';
-      tlLine = 'Motion lang: mga sign na may galaw lang ang nakikilala';
+      tlLine = 'Mode: Motion lang';
     }
 
     final spans = <TextSpan>[
       TextSpan(
-        text: '$enLine\n',
+        text: '${_t(enLine, tlLine)}\n',
         style: const TextStyle(
           fontWeight: FontWeight.bold,
           color: Colors.white,
-          fontSize: 14,
+          fontSize: 16,
         ),
       ),
       TextSpan(
-        text: tlLine,
-        style: TextStyle(
-          color: Colors.white.withOpacity(0.85),
-          fontSize: 12,
-        ),
+        text: _t('Hold the button to see info',
+            'Pindutin nang matagal para sa info'),
+        style: const TextStyle(color: Colors.white, fontSize: 14),
       ),
     ];
 
@@ -2020,11 +2152,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  'Detection Mode / Paraan ng Pagkilala',
+                  _t('Detection Mode', 'Paraan ng Pagkilala'),
                   style: TextStyle(
                     color: _textColor,
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 20,
                   ),
                 ),
               ),
@@ -2032,23 +2164,23 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               _buildModeTile(
                 sheetContext: sheetContext,
                 mode: 'both',
-                title: 'Static + Motion / Static at Motion',
-                description:
-                    'Detects hand shapes and moving signs / Nakikilala ang hand shape at mga sign na may galaw',
+                title: _t('Static + Motion', 'Static at Motion'),
+                description: _t('Detects hand shapes and moving signs',
+                    'Nakikilala ang hand shape at mga sign na may galaw'),
               ),
               _buildModeTile(
                 sheetContext: sheetContext,
                 mode: 'static',
-                title: 'Static only / Static lang',
-                description:
-                    'Detects hand shapes only / Hand shape lang ang nakikilala',
+                title: _t('Static only', 'Static lang'),
+                description: _t('Detects hand shapes only',
+                    'Hand shape lang ang nakikilala'),
               ),
               _buildModeTile(
                 sheetContext: sheetContext,
                 mode: 'motion',
-                title: 'Motion only / Motion lang',
-                description:
-                    'Detects moving signs only / Mga sign na may galaw lang ang nakikilala',
+                title: _t('Motion only', 'Motion lang'),
+                description: _t('Detects moving signs only',
+                    'Mga sign na may galaw lang ang nakikilala'),
               ),
             ],
           ),
@@ -2071,7 +2203,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         style: TextStyle(
           color: isSelected ? const Color(0xFF3B82F6) : _textColor,
           fontWeight: FontWeight.bold,
-          fontSize: 14,
+          fontSize: 18,
         ),
       ),
       subtitle: Padding(
@@ -2079,8 +2211,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         child: Text(
           description,
           style: TextStyle(
-            color: _subTextColor,
-            fontSize: 12,
+            color: _textColor.withOpacity(0.9),
+            fontSize: 15,
           ),
         ),
       ),
