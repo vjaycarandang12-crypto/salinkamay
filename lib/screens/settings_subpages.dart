@@ -120,18 +120,18 @@ class AboutPage extends StatelessWidget {
           ),
           InfoCard(
             title: context.tr('Key Features', 'Mga Pangunahing Feature'),
-            content: context.tr('• Real-time FSL to Text/Voice Translation\n• Static signs (letters and numbers 1–9)\n• Motion signs (words, phrases, numbers 10–29, J, Z, Ñ)\n• Text-to-FSL Conversion\n• Works offline on the device', '• Real-time na pagsasalin ng FSL sa Text/Boses\n• Static signs (mga letra at numerong 1–9)\n• Motion signs (mga salita, parirala, numerong 10–29, J, Z, Ñ)\n• Text-to-FSL na pagsasalin\n• Gumagana kahit offline sa device'),
+            content: context.tr('• Real-time FSL to Text/Voice translation from the camera\n• Static signs (letters and numbers 1–9)\n• Motion signs (words, phrases, numbers 10–29, J, Z, Ñ)\n• Emergency signs shown with a warning\n• Text-to-FSL: type or speak and an avatar signs it (119 signs)\n• English and Tagalog, with male or female voice\n• Sign list and in-app guides\n• AI recognition works offline on the device', '• Real-time na pagsasalin ng FSL sa Text/Boses mula sa camera\n• Static signs (mga letra at numerong 1–9)\n• Motion signs (mga salita, parirala, numerong 10–29, J, Z, Ñ)\n• Emergency signs na may babala\n• Text-to-FSL: mag-type o magsalita at ime-sign ito ng avatar (119 sign)\n• English at Tagalog, may boses na lalaki o babae\n• Sign list at mga gabay sa app\n• Gumagana kahit offline ang AI recognition sa device'),
             icon: Icons.featured_play_list_outlined,
           ),
           InfoCard(
             title: context.tr('About the AI Model', 'Tungkol sa AI Model'),
-            content: context.tr('SALINKAMAY uses MediaPipe to track hand landmarks from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 112 moving signs from a short clip of hand movement.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang hand landmarks mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 112 sign na may galaw mula sa maikling clip ng galaw ng kamay.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.'),
+            content: context.tr('SALINKAMAY uses MediaPipe to track hand landmarks from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 131 moving signs from a short clip of hand movement.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang hand landmarks mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 131 sign na may galaw mula sa maikling clip ng galaw ng kamay.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.'),
             icon: Icons.psychology_outlined,
             actions: const [Icon(Icons.memory_rounded, color: Colors.grey, size: 20)],
           ),
           InfoCard(
             title: context.tr('Technical Information', 'Teknikal na Impormasyon'),
-            content: 'Development Framework: Flutter + Kotlin (Android)\nHand Tracking: MediaPipe Hand Landmarker\nModels: Dense Neural Network (static), 1D Convolutional Neural Network (motion)\nRuntime: TensorFlow Lite (on-device)\nDataset: Team SALINKAMAY FSL recordings\nVersion: 1.0',
+            content: 'Development Framework: Flutter + Kotlin (Android)\nHand Tracking: MediaPipe Hand Landmarker\nModels: Dense Neural Network (static), 1D Convolutional Neural Network (motion)\nRuntime: TensorFlow Lite (on-device)\nDataset: Team SALINKAMAY FSL recordings\nVersion: 1.0.0',
             icon: Icons.settings_ethernet,
           ),
           InfoCard(
@@ -170,9 +170,9 @@ class DevelopersPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 15),
-          _buildDeveloperCard(context, 'John Lloyd Satira', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/john lloyd.png', Icons.code_rounded),
-          _buildDeveloperCard(context, 'V-jay Carandang', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/v-jay.png', Icons.touch_app_rounded),
-          _buildDeveloperCard(context, 'Ferdinand Sunga', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/ferdinand.png', Icons.back_hand_rounded),
+          _buildDeveloperCard(context, 'John Lloyd O. Satira', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/john lloyd.png', Icons.code_rounded),
+          _buildDeveloperCard(context, 'V-jay V. Carandang', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/v-jay.png', Icons.touch_app_rounded),
+          _buildDeveloperCard(context, 'Ferdinand S. Sunga', 'Developer / Researcher', 'BSIT CPT SLSU GUMACA', 'assets/images/ferdinand.png', Icons.back_hand_rounded),
           const SizedBox(height: 25),
           Text(
             context.tr('Advisers', 'Mga Tagapayo'),
@@ -186,7 +186,7 @@ class DevelopersPage extends StatelessWidget {
           _buildAdviserCard(context, 'IAN TITUS F. RAMONES', 'Technical Adviser', 'BSIT CPT Program Chairperson', 'assets/images/ramones.jpg', Icons.engineering_rounded),
           _buildAdviserCard(context, 'IMELDA A. TANGALIN, DPM, Ph.D.', 'Research Adviser', 'SLSU Gumaca Campus Director', 'assets/images/tangalin.jpg', Icons.menu_book_rounded),
           const SizedBox(height: 20),
-          Center(child: Text(context.tr('Last updated: November 28, 2026', 'Huling update: November 28, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
+          Center(child: Text(context.tr('Last updated: December 6, 2026', 'Huling update: December 6, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
         ],
       ),
     );
@@ -346,7 +346,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              context.tr('Effective Date: July 20, 2026\nLast Updated: November 28, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: November 28, 2026'),
+              context.tr('Effective Date: July 20, 2026\nLast Updated: December 6, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: December 6, 2026'),
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),
@@ -359,7 +359,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             
             TermsSectionCard(
               title: context.tr('2. About SALINKAMAY', '2. Tungkol sa SALINKAMAY'),
-              content: context.tr('SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation\n• Offline, on-device AI translation', 'Ang SALINKAMAY ay isang AI-powered na Filipino Sign Language (FSL) Translator na binuo ng mga mag-aaral ng Southern Luzon State University (SLSU) para sa edukasyon, pananaliksik, at komunikasyon.\n\nIbinibigay ng application ang:\n\n• Real-time na pagkilala ng FSL gamit ang camera ng device\n• Text-to-FSL na pagsasalin\n• Offline na AI translation sa mismong device'),
+              content: context.tr('SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation with an avatar, in English or Tagalog\n• A sign list and in-app guides\n• Offline, on-device AI recognition', 'Ang SALINKAMAY ay isang AI-powered na Filipino Sign Language (FSL) Translator na binuo ng mga mag-aaral ng Southern Luzon State University (SLSU) para sa edukasyon, pananaliksik, at komunikasyon.\n\nIbinibigay ng application ang:\n\n• Real-time na pagkilala ng FSL gamit ang camera ng device\n• Text-to-FSL na pagsasalin gamit ang avatar, sa English o Tagalog\n• Sign list at mga gabay sa app\n• Offline na AI recognition sa mismong device'),
               icon: Icons.info_outline,
             ),
             
@@ -383,7 +383,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             
             TermsSectionCard(
               title: context.tr('6. Privacy', '6. Privacy'),
-              content: context.tr('SALINKAMAY respects your privacy.\n\nThe application:\n\n• Does not collect unnecessary personal information.\n• Processes translations locally whenever possible.\n• Does not sell user information.\n• Stores only required preferences.', 'Iginagalang ng SALINKAMAY ang iyong privacy.\n\nAng application ay:\n\n• Hindi nangongolekta ng hindi kailangang personal na impormasyon.\n• Pinoproseso ang mga pagsasalin sa mismong device hangga\'t maaari.\n• Hindi nagbebenta ng impormasyon ng user.\n• Nag-iimbak lamang ng mga kinakailangang setting.'),
+              content: context.tr('SALINKAMAY respects your privacy.\n\nThe application:\n\n• Does not collect unnecessary personal information.\n• Processes translations locally whenever possible.\n• Does not sell user information.\n• Uses the camera for sign recognition and the microphone for voice typing only when you use those features.\n• Stores only required preferences.', 'Iginagalang ng SALINKAMAY ang iyong privacy.\n\nAng application ay:\n\n• Hindi nangongolekta ng hindi kailangang personal na impormasyon.\n• Pinoproseso ang mga pagsasalin sa mismong device hangga\'t maaari.\n• Hindi nagbebenta ng impormasyon ng user.\n• Ginagamit ang camera para sa pagkilala ng sign at ang mikropono para sa voice typing, kapag ginamit mo lang ang mga feature na iyon.\n• Nag-iimbak lamang ng mga kinakailangang setting.'),
               icon: Icons.privacy_tip,
             ),
             

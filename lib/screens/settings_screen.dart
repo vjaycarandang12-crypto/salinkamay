@@ -179,14 +179,14 @@ class SettingsScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('SLSU', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
-                          const Text('Southern Luzon State University', style: TextStyle(fontSize: 10)),
+                          Text('SLSU Gumaca', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
+                          const Text('Southern Luzon State University – Gumaca Campus', style: TextStyle(fontSize: 10)),
                         ],
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(context.tr('Version 1.0\nLast Updated: November 28, 2026', 'Bersyon 1.0\nHuling Update: November 28, 2026'),
+                  Text(context.tr('Version 1.0\nLast Updated: December 6, 2026', 'Bersyon 1.0\nHuling Update: December 6, 2026'),
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
