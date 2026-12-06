@@ -211,133 +211,152 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   }
 
   Future<void> _showDetectionGuide() {
-    // [title, text] shown as highlighted cards.
-    final staticCard = _isEnglish
-        ? [
-            'STATIC SIGN (letters, numbers)',
-            'Hold one still hand sign in front of the camera. It is read frame by frame and added once it stays steady. Hold it longer to repeat the same sign (e.g. double letters).',
-          ]
-        : [
-            'STATIC NA SIGN (letra, numero)',
-            'Itaas ang isang hand sign nang hindi gumagalaw. Binabasa ito kada frame at idinadagdag kapag steady na. Hawakan nang mas matagal para ulitin ang parehong sign (hal. dobleng letra).',
-          ];
-    final motionCard = _isEnglish
-        ? [
-            'MOTION SIGN (words, phrases)',
-            'Just start moving your hands. The app records the movement, and when your hands stop and rest, it reads the whole motion as one word. Pause briefly between motion signs.',
-          ]
-        : [
-            'MOTION NA SIGN (salita, parirala)',
-            'Simulan lang ang galaw ng kamay. Itatala ng app ang galaw, at kapag huminto at nagpahinga ang kamay mo, babasahin ito bilang isang salita. Huminto sandali sa pagitan ng mga motion sign.',
-          ];
-    final modeCard = _isEnglish
-        ? [
-            'S/M BUTTON (detect mode)',
-            'S/M = reads both static and motion signs.\nS = static only.\nM = motion only.\nTap the button to switch. Hold it for details.',
-          ]
-        : [
-            'S/M BUTTON (detect mode)',
-            'S/M = binabasa ang static at motion.\nS = static lang.\nM = motion lang.\nPindutin para magpalit. Pindutin nang matagal para sa detalye.',
-          ];
-    final notes = _isEnglish
-        ? [
-            'Learn the FSL signs first. The camera only translates real Filipino Sign Language, so practice the signs (see the Text to FSL screen) before using the translator.',
-            'Careful: some letters (like J, Z, Ñ) and some numbers also move. They are read as motion signs, not static ones. Check the sign list to see which.',
-            'Tips: good lighting, hands and face inside the frame, plain background.',
-            'Detected signs are added to the sentence, and auto-speak reads them aloud.',
-          ]
-        : [
-            'Aralin muna ang mga FSL sign. Tunay na Filipino Sign Language lang ang naisasalin ng camera, kaya magsanay muna sa mga sign (tingnan ang Text to FSL screen) bago gamitin ang translator.',
-            'Ingat: may mga letra (tulad ng J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign, hindi static. Tingnan sa sign list kung alin.',
-            'Tips: maliwanag na ilaw, nasa frame ang kamay at mukha, simpleng background.',
-            'Idinadagdag ang mga nadetect na sign sa pangungusap, at binabasa ito ng auto-speak.',
-          ];
+    // (icon, color, short title, one-line text)
+    final items = <(IconData, Color, String, String)>[
+      (
+        Icons.pan_tool_alt_rounded,
+        const Color(0xFF38BDF8),
+        _t('STATIC SIGN', 'STATIC NA SIGN'),
+        _t('Letters and numbers. Hold the hand still until it is added. Hold longer to repeat it (e.g. double letters).',
+            'Letra at numero. Hawakan nang steady hanggang madagdag. Hawakan nang mas matagal para ulitin (hal. dobleng letra).')
+      ),
+      (
+        Icons.waving_hand_rounded,
+        const Color(0xFFFBBF24),
+        _t('MOTION SIGN', 'MOTION NA SIGN'),
+        _t('Words and phrases. Just move your hands, then rest them. The whole motion is read as one word.',
+            'Salita at parirala. Igalaw lang ang kamay, tapos ipahinga. Ang buong galaw ay babasahin bilang isang salita.')
+      ),
+      (
+        Icons.tune_rounded,
+        const Color(0xFFC084FC),
+        _t('S/M BUTTON', 'S/M BUTTON'),
+        _t('S/M = both. S = static only. M = motion only. Tap to switch, hold for details.',
+            'S/M = dalawa. S = static lang. M = motion lang. Pindutin para magpalit, pindutin nang matagal para sa detalye.')
+      ),
+      (
+        Icons.priority_high_rounded,
+        const Color(0xFFFB7185),
+        _t('Careful', 'Ingat'),
+        _t('Some letters (J, Z, Ñ) and numbers also move. They are read as motion signs.',
+            'May mga letra (J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign.')
+      ),
+      (
+        Icons.menu_book_rounded,
+        const Color(0xFF34D399),
+        _t('Read the sign list first', 'Basahin muna ang sign list'),
+        _t('Tap ⓘ at the top. Only listed signs are detected, so learn the FSL signs before you use the camera.',
+            'Pindutin ang ⓘ sa itaas. Mga nasa listahan lang ang nadedetect, kaya aralin muna ang mga FSL sign bago gamitin ang camera.')
+      ),
+    ];
 
-    Widget card(List<String> c, Color color, IconData icon) => Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
-            border: Border.all(color: color, width: 1.5),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Icon(icon, color: color, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(c[0],
-                      style: TextStyle(
-                          color: color,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold)),
-                ),
-              ]),
-              const SizedBox(height: 6),
-              Text(c[1],
-                  style: const TextStyle(color: Colors.white, fontSize: 15)),
-            ],
-          ),
-        );
-
+    final scroll = ScrollController();
     return showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => Dialog(
         backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF2B6BFF),
+                ),
+                child: const Icon(Icons.sign_language_rounded,
+                    color: Colors.white, size: 34),
+              ),
+              const SizedBox(height: 14),
               Text(
                 _t('How Detection Works', 'Paano Gumagana ang Detection'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              Text(
+                _t('Two kinds of signs, read in two ways.',
+                    'Dalawang uri ng sign, dalawang paraan ng pagbasa.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 15),
+              ),
+              const SizedBox(height: 16),
               Flexible(
-                child: SingleChildScrollView(
+                child: _ScrollHint(
+                  controller: scroll,
+                  label: _t('Scroll for more', 'Mag-scroll para sa iba pa'),
+                  child: SingleChildScrollView(
+                  controller: scroll,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      card(staticCard, const Color(0xFF38BDF8),
-                          Icons.pan_tool_alt_rounded),
-                      card(motionCard, const Color(0xFFFBBF24),
-                          Icons.waving_hand_rounded),
-                      card(modeCard, const Color(0xFFC084FC),
-                          Icons.tune_rounded),
-                      for (final n in notes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('• $n',
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 14)),
+                      for (final it in items)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: it.$2.withOpacity(0.14),
+                            border: Border.all(color: it.$2, width: 1.2),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(it.$1, color: it.$2, size: 28),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(it.$3,
+                                        style: TextStyle(
+                                            color: it.$2,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 2),
+                                    Text(it.$4,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                            height: 1.3)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      const SizedBox(height: 4),
-                      card([
-                        _t('READ THE SIGN LIST FIRST',
-                            'BASAHIN MUNA ANG SIGN LIST'),
-                        _t(
-                            'Tap the ⓘ button at the top to see every sign the app can read and how each one is shown. Only listed signs are detected, so check it before you sign.',
-                            'Pindutin ang ⓘ button sa itaas para makita ang lahat ng sign na kayang basahin ng app at kung paano ito ginagawa. Mga nasa listahan lang ang nadedetect, kaya tingnan muna ito bago mag-sign.'),
-                      ], const Color(0xFF34D399), Icons.menu_book_rounded),
                     ],
                   ),
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2B6BFF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(_t('Got it', 'Sige')),
+                  child: Text(_t('Got it', 'Sige'),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -2951,4 +2970,95 @@ class _ScreenLightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+/// Scrollable area that shows a "scroll for more" pill and an always-on scrollbar
+/// while there is more content below.
+class _ScrollHint extends StatefulWidget {
+  final ScrollController controller;
+  final String label;
+  final Widget child;
+  const _ScrollHint({
+    required this.controller,
+    required this.label,
+    required this.child,
+  });
+
+  @override
+  State<_ScrollHint> createState() => _ScrollHintState();
+}
+
+class _ScrollHintState extends State<_ScrollHint> {
+  bool _more = true;
+
+  void _update() {
+    if (!widget.controller.hasClients) return;
+    final pos = widget.controller.position;
+    final more = pos.maxScrollExtent > 0 && pos.pixels < pos.maxScrollExtent - 8;
+    if (more != _more && mounted) setState(() => _more = more);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_update);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_update);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Scrollbar(
+          controller: widget.controller,
+          thumbVisibility: true,
+          child: widget.child,
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 4,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _more ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B6BFF),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black54, blurRadius: 8),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.label,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.keyboard_arrow_down_rounded,
+                          color: Colors.white, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

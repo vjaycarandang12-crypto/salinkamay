@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +12,20 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  // Drives the pulsing rings and the floating logo.
+  late final AnimationController _fx = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _fx.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -58,23 +72,58 @@ class _SplashScreenState extends State<SplashScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ZoomIn(
-                    duration: const Duration(milliseconds: 900),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(40),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.white.withValues(alpha: 0.25),
-                            blurRadius: 40,
-                            spreadRadius: 4,
+                  SizedBox(
+                    width: 300,
+                    height: 300,
+                    child: AnimatedBuilder(
+                      animation: _fx,
+                      builder: (context, child) {
+                        final float = math.sin(_fx.value * 2 * math.pi) * 6;
+                        return Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Three rings that expand and fade, one after another.
+                            for (var i = 0; i < 3; i++)
+                              Builder(builder: (_) {
+                                final t = (_fx.value + i / 3) % 1.0;
+                                return Container(
+                                  width: 160 + 140 * t,
+                                  height: 160 + 140 * t,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.35 * (1 - t)),
+                                      width: 2,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            Transform.translate(
+                                offset: Offset(0, float), child: child),
+                          ],
+                        );
+                      },
+                      child: ZoomIn(
+                        duration: const Duration(milliseconds: 900),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(40),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.white.withValues(alpha: 0.25),
+                                blurRadius: 40,
+                                spreadRadius: 4,
+                              ),
+                            ],
                           ),
-                        ],
+                          child: Image.asset('assets/images/logo2.png',
+                              width: 160, height: 160),
+                        ),
                       ),
-                      child: Image.asset('assets/images/logo2.png', width: 160, height: 160),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 8),
                   FadeInUp(
                     delay: const Duration(milliseconds: 500),
                     duration: const Duration(milliseconds: 700),
