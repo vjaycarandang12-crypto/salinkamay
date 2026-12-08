@@ -7,3 +7,5 @@ local.properties
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
+static_backup/
+clip_backup/
