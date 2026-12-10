@@ -69,6 +69,32 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       'KAMI': ['US'],
       'SILA': ['THEM'],
       'KAYO': ['YOU GUYS'],
+      // Avatar sign videos named in English.
+      'GOODBYE': ['GOODBYE'],
+      'HUNDRED': ['HUNDRED'],
+      'BILLION': ['BILLION'],
+      'TRILLION': ['TRILLION'],
+      'HELLO 2 A': ['HELLO', 'HI'],
+      'GOOD MORNING': ['GOOD MORNING'],
+      'GOOD AFTERNOON': ['GOOD AFTERNOON'],
+      'GOOD EVENING': ['GOOD EVENING'],
+      'HOW ARE YOU 2': ['HOW ARE YOU'],
+      'NICE TO MEET YOU 2 A': ['NICE TO MEET YOU'],
+      'YES 2': ['YES'],
+      'NO 2': ['NO'],
+      'PLEASE': ['PLEASE'],
+      'THANK YOU 2 B': ['THANK YOU', 'THANKS'],
+      'SORRY 2': ['SORRY'],
+      'HELP': ['HELP'],
+      'WANT': ['WANT'],
+      'LIKE A': ['LIKE'],
+      'NONE A': ['NONE'],
+      'CORRECT A': ['CORRECT', 'RIGHT'],
+      'WRONG': ['WRONG'],
+      'OKAY': ['OKAY', 'OK'],
+      'NEED A': ['NEED'],
+      'UNDERSTAND': ['UNDERSTAND'],
+      'DONT KNOW A': ["DON'T KNOW", 'DONT KNOW'],
     };
     for (final e in aliases.entries) {
       for (final en in e.value) {
@@ -90,9 +116,23 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   Future<(String, int, String)?> _englishSignAt(List<String> words, int i) async {
     for (int len = (words.length - i).clamp(1, 4); len >= 1; len--) {
       final phrase = words.sublist(i, i + len).join(' ');
-      for (final label in _englishToSign[phrase.toUpperCase()] ?? const []) {
-        final path = await _getValidAssetPath(label);
-        if (path != null) return (path, len, phrase.toLowerCase());
+      // Also try without "s", "ed" or "ing" ("needs", "needed", "liking" play NEED, LIKE).
+      final forms = [phrase];
+      if (phrase.length > 3 && phrase.endsWith('s')) forms.add(phrase.substring(0, phrase.length - 1));
+      if (phrase.length > 4 && phrase.endsWith('es')) forms.add(phrase.substring(0, phrase.length - 2));
+      if (phrase.length > 4 && phrase.endsWith('ed')) {
+        forms.add(phrase.substring(0, phrase.length - 2));
+        forms.add(phrase.substring(0, phrase.length - 1));
+      }
+      if (phrase.length > 5 && phrase.endsWith('ing')) {
+        forms.add(phrase.substring(0, phrase.length - 3));
+        forms.add('${phrase.substring(0, phrase.length - 3)}e');
+      }
+      for (final p in forms) {
+        for (final label in _englishToSign[p.toUpperCase()] ?? const []) {
+          final path = await _getValidAssetPath(label);
+          if (path != null) return (path, len, phrase.toLowerCase());
+        }
       }
     }
     return null;

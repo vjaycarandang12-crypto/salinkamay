@@ -53,6 +53,192 @@ const Map<String, String> displayNames = {
   'LANDSLIDE': 'PAGGUHO NG LUPA',
   'TYPHOON': 'BAGYO',
   'VOLCANICERUPTION': 'PAGPUTOK NG BULKAN',
+  "ACCIDENT": "AKSIDENTE",
+  "AGAIN": "ULIT",
+  "ALL": "LAHAT",
+  "ALSO": "DIN",
+  "AMBULANCE": "AMBULANSIYA",
+  "AMBULANCE2": "AMBULANSIYA",
+  "ANGRY": "GALIT",
+  "APRIL": "ABRIL",
+  "AUGUST": "AGOSTO",
+  "AUNT": "TITA",
+  "BABY": "SANGGOL",
+  "BAD": "MASAMA",
+  "BATHROOM": "BANYO",
+  "BEAUTIFUL": "MAGANDA",
+  "BECAUSE": "DAHIL",
+  "BIG": "MALAKI",
+  "BILLION": "BILYON",
+  "BOOK": "LIBRO",
+  "BREAD": "TINAPAY",
+  "BROTHER": "KAPATID NA LALAKI",
+  "BUY": "BUMILI",
+  "CHILD": "BATA",
+  "CHURCH": "SIMBAHAN",
+  "CLASSROOM": "SILID-ARALAN",
+  "COME": "HALIKA",
+  "CORRECT": "TAMA",
+  "COUSIN": "PINSAN",
+  "DANGER": "PANGANIB",
+  "DAY": "ARAW",
+  "DECEMBER": "DISYEMBRE",
+  "DIFFERENT": "IBA",
+  "DOCTOR": "DOKTOR",
+  "DON'TKNOW": "HINDI KO ALAM",
+  "DON'TKNOW2": "HINDI KO ALAM",
+  "DONE": "TAPOS NA",
+  "DRINK": "UMINOM",
+  "DRINK2": "UMINOM",
+  "EAT": "KUMAIN",
+  "EXAM": "PAGSUSULIT",
+  "EXCITED": "NASASABIK",
+  "EXCUSEME": "MAWALANG-GALANG PO",
+  "FAST": "MABILIS",
+  "FAST2": "MABILIS",
+  "FATHER": "TATAY",
+  "FEBRUARY": "PEBRERO",
+  "FEVER": "LAGNAT",
+  "FIRE": "SUNOG",
+  "FORGET": "KALIMUTAN",
+  "FRIDAY": "BIYERNES",
+  "FRIEND": "KAIBIGAN",
+  "GIVE": "IBIGAY",
+  "GO": "PUMUNTA",
+  "GOOD": "MABUTI",
+  "GOODAFTERNOON": "MAGANDANG HAPON",
+  "GOODBYE": "PAALAM",
+  "GOODEVENING": "MAGANDANG GABI",
+  "GRANDFATHER": "LOLO",
+  "GRANDMOTHER": "LOLA",
+  "HANDSOME": "GUWAPO",
+  "HAPPY": "MASAYA",
+  "HE": "SIYA",
+  "HELLO": "KUMUSTA",
+  "HELP": "TULONG",
+  "HERE": "DITO",
+  "HOME": "BAHAY",
+  "HOSPITAL": "OSPITAL",
+  "HOW": "PAANO",
+  "HOWAREYOU": "KUMUSTA KA",
+  "HOWMUCH": "MAGKANO",
+  "HOWMUCH.2": "MAGKANO",
+  "HOWMUCH2": "MAGKANO",
+  "HUNDRED": "DAAN",
+  "HUNGRY": "GUTOM",
+  "HUNGRY2": "GUTOM",
+  "I'MFINE": "MABUTI AKO",
+  "IMFINE": "MABUTI AKO",
+  "IDON'TUNDERSTAND": "HINDI KO NAIINTINDIHAN",
+  "ILOVEYOU": "MAHAL KITA",
+  "ILOVEYOU.2": "MAHAL KITA",
+  "INEEDHELP": "KAILANGAN KO NG TULONG",
+  "JANUARY": "ENERO",
+  "JULY": "HULYO",
+  "JUNE": "HUNYO",
+  "KNOW": "ALAM",
+  "LATER": "MAMAYA",
+  "LEFT": "KALIWA",
+  "LIKE": "GUSTO",
+  "LOVE": "PAG-IBIG",
+  "MANY": "MARAMI",
+  "MARCH": "MARSO",
+  "MARKET": "PALENGKE",
+  "MAY": "MAYO",
+  "MAYBE": "SIGURO",
+  "MEDICINE": "GAMOT",
+  "MILK": "GATAS",
+  "MILLION": "MILYON",
+  "MONDAY": "LUNES",
+  "MONEY": "PERA",
+  "MONTH": "BUWAN",
+  "MORE": "PA",
+  "MOTHER": "NANAY",
+  "MY": "AKING",
+  "MYNAMEIS": "ANG PANGALAN KO AY",
+  "MYNAMEIS2": "ANG PANGALAN KO AY",
+  "NAME": "PANGALAN",
+  "NEED": "KAILANGAN",
+  "NEVER": "HINDI KAILANMAN",
+  "NICETOMEETYOU": "IKINAGAGALAK KITANG MAKILALA",
+  "NO": "HINDI",
+  "NOTYET": "HINDI PA",
+  "NOVEMBER": "NOBYEMBRE",
+  "NOW": "NGAYON",
+  "NURSE": "NARS",
+  "OCTOBER": "OKTUBRE",
+  "OKAY": "SIGE",
+  "PAIN": "SAKIT",
+  "PAPER": "PAPEL",
+  "PEN": "BOLPEN",
+  "PLEASEREPEAT": "PAKIULIT",
+  "PLEASESIGNSLOWLY": "PAKIBAGALAN ANG PAG-SIGN",
+  "POLICE": "PULIS",
+  "REMEMBER": "TANDAAN",
+  "RICE": "KANIN",
+  "RIGHT": "KANAN",
+  "SAD": "MALUNGKOT",
+  "SAME": "PAREHO",
+  "SATURDAY": "SABADO",
+  "SCARED": "TAKOT",
+  "SCHOOL": "PAARALAN",
+  "SEPTEMBER": "SETYEMBRE",
+  "SHE": "SIYA",
+  "SICK": "MAY SAKIT",
+  "SISTER": "KAPATID NA BABAE",
+  "SISTER2": "KAPATID NA BABAE",
+  "SIT": "UMUPO",
+  "SLEEP": "MATULOG",
+  "SLOW": "MABAGAL",
+  "SMALL": "MALIIT",
+  "SORRY": "PASENSYA NA",
+  "STAND": "TUMAYO",
+  "STOP": "TIGIL",
+  "STORE": "TINDAHAN",
+  "STUDENT": "ESTUDYANTE",
+  "SUNDAY": "LINGGO",
+  "TEACHER": "GURO",
+  "THANKYOU": "SALAMAT",
+  "THANKYOU2": "SALAMAT",
+  "THERE": "DOON",
+  "THEY": "SILA",
+  "THINK": "ISIP",
+  "THIRSTY": "UHAW",
+  "THOUSAND": "LIBO",
+  "THURSDAY": "HUWEBES",
+  "TIRED": "PAGOD",
+  "TODAY": "NGAYONG ARAW",
+  "TOMORROW": "BUKAS",
+  "TRILLION": "TRILYON",
+  "TUESDAY": "MARTES",
+  "UNCLE": "TITO",
+  "UNDERSTAND": "NAIINTINDIHAN",
+  "VERY": "NAPAKA",
+  "WAIT": "SANDALI",
+  "WANT": "GUSTO",
+  "WATER": "TUBIG",
+  "WE": "KAMI",
+  "WEDNESDAY": "MIYERKULES",
+  "WEEK": "LINGGO",
+  "WHAT": "ANO",
+  "WHAT2": "ANO",
+  "WHATISYOURNAME": "ANONG PANGALAN MO",
+  "WHEN": "KAILAN",
+  "WHERE": "SAAN",
+  "WHO": "SINO",
+  "WHY": "BAKIT",
+  "WITH": "KASAMA",
+  "WORK": "TRABAHO",
+  "WRONG": "MALI",
+  "YEAR": "TAON",
+  "YES": "OO",
+  "YESTERDAY": "KAHAPON",
+  "YOU": "IKAW",
+  "YOU'REWELCOME": "WALANG ANUMAN",
+  "YOUR": "IYONG",
+  "WALA": "WALA",
+  "GOODMORNING": "MAGANDANG UMAGA",
+  "NONE": "WALA",
 };
 
 String displayLabel(String l) => displayNames[l] ?? l;
@@ -110,37 +296,319 @@ const Map<String, String> englishNames = {
   'TIYUHIN': 'UNCLE', 'ULILA': 'ORPHAN', 'BABAE GIRL': 'GIRL',
   'BABAE WOMAN': 'WOMAN', 'LALAKI BOY': 'BOY', 'LALAKI MAN': 'MAN',
   'ZERO': 'ZERO',
+  "ACCIDENT": "ACCIDENT",
+  "AGAIN": "AGAIN",
+  "ALL": "ALL",
+  "ALSO": "ALSO",
+  "AMBULANCE": "AMBULANCE",
+  "AMBULANCE2": "AMBULANCE",
+  "ANGRY": "ANGRY",
+  "APRIL": "APRIL",
+  "AUGUST": "AUGUST",
+  "AUNT": "AUNT",
+  "BABY": "BABY",
+  "BAD": "BAD",
+  "BATHROOM": "BATHROOM",
+  "BEAUTIFUL": "BEAUTIFUL",
+  "BECAUSE": "BECAUSE",
+  "BIG": "BIG",
+  "BILLION": "BILLION",
+  "BOOK": "BOOK",
+  "BREAD": "BREAD",
+  "BROTHER": "BROTHER",
+  "BUY": "BUY",
+  "CHILD": "CHILD",
+  "CHURCH": "CHURCH",
+  "CLASSROOM": "CLASSROOM",
+  "COME": "COME",
+  "CORRECT": "CORRECT",
+  "COUSIN": "COUSIN",
+  "DANGER": "DANGER",
+  "DAY": "DAY",
+  "DECEMBER": "DECEMBER",
+  "DIFFERENT": "DIFFERENT",
+  "DOCTOR": "DOCTOR",
+  "DON'TKNOW": "DON'T KNOW",
+  "DON'TKNOW2": "DON'T KNOW",
+  "DONE": "DONE",
+  "DRINK": "DRINK",
+  "DRINK2": "DRINK",
+  "EAT": "EAT",
+  "EXAM": "EXAM",
+  "EXCITED": "EXCITED",
+  "EXCUSEME": "EXCUSE ME",
+  "FAST": "FAST",
+  "FAST2": "FAST",
+  "FATHER": "FATHER",
+  "FEBRUARY": "FEBRUARY",
+  "FEVER": "FEVER",
+  "FIRE": "FIRE",
+  "FORGET": "FORGET",
+  "FRIDAY": "FRIDAY",
+  "FRIEND": "FRIEND",
+  "GIVE": "GIVE",
+  "GO": "GO",
+  "GOOD": "GOOD",
+  "GOODAFTERNOON": "GOOD AFTERNOON",
+  "GOODBYE": "GOODBYE",
+  "GOODEVENING": "GOOD EVENING",
+  "GRANDFATHER": "GRANDFATHER",
+  "GRANDMOTHER": "GRANDMOTHER",
+  "HANDSOME": "HANDSOME",
+  "HAPPY": "HAPPY",
+  "HE": "HE",
+  "HELLO": "HELLO",
+  "HELP": "HELP",
+  "HERE": "HERE",
+  "HOME": "HOME",
+  "HOSPITAL": "HOSPITAL",
+  "HOW": "HOW",
+  "HOWAREYOU": "HOW ARE YOU",
+  "HOWMUCH": "HOW MUCH",
+  "HOWMUCH.2": "HOW MUCH",
+  "HOWMUCH2": "HOW MUCH",
+  "HUNDRED": "HUNDRED",
+  "HUNGRY": "HUNGRY",
+  "HUNGRY2": "HUNGRY",
+  "I'MFINE": "I'M FINE",
+  "IMFINE": "I'M FINE",
+  "IDON'TUNDERSTAND": "I DON'T UNDERSTAND",
+  "ILOVEYOU": "I LOVE YOU",
+  "ILOVEYOU.2": "I LOVE YOU",
+  "INEEDHELP": "I NEED HELP",
+  "JANUARY": "JANUARY",
+  "JULY": "JULY",
+  "JUNE": "JUNE",
+  "KNOW": "KNOW",
+  "LATER": "LATER",
+  "LEFT": "LEFT",
+  "LIKE": "LIKE",
+  "LOVE": "LOVE",
+  "MANY": "MANY",
+  "MARCH": "MARCH",
+  "MARKET": "MARKET",
+  "MAY": "MAY",
+  "MAYBE": "MAYBE",
+  "MEDICINE": "MEDICINE",
+  "MILK": "MILK",
+  "MILLION": "MILLION",
+  "MONDAY": "MONDAY",
+  "MONEY": "MONEY",
+  "MONTH": "MONTH",
+  "MORE": "MORE",
+  "MOTHER": "MOTHER",
+  "MY": "MY",
+  "MYNAMEIS": "MY NAME IS",
+  "MYNAMEIS2": "MY NAME IS",
+  "NAME": "NAME",
+  "NEED": "NEED",
+  "NEVER": "NEVER",
+  "NICETOMEETYOU": "NICE TO MEET YOU",
+  "NO": "NO",
+  "NOTYET": "NOT YET",
+  "NOVEMBER": "NOVEMBER",
+  "NOW": "NOW",
+  "NURSE": "NURSE",
+  "OCTOBER": "OCTOBER",
+  "OKAY": "OKAY",
+  "PAIN": "PAIN",
+  "PAPER": "PAPER",
+  "PEN": "PEN",
+  "PLEASEREPEAT": "PLEASE REPEAT",
+  "PLEASESIGNSLOWLY": "PLEASE SIGN SLOWLY",
+  "POLICE": "POLICE",
+  "REMEMBER": "REMEMBER",
+  "RICE": "RICE",
+  "RIGHT": "RIGHT",
+  "SAD": "SAD",
+  "SAME": "SAME",
+  "SATURDAY": "SATURDAY",
+  "SCARED": "SCARED",
+  "SCHOOL": "SCHOOL",
+  "SEPTEMBER": "SEPTEMBER",
+  "SHE": "SHE",
+  "SICK": "SICK",
+  "SISTER": "SISTER",
+  "SISTER2": "SISTER",
+  "SIT": "SIT",
+  "SLEEP": "SLEEP",
+  "SLOW": "SLOW",
+  "SMALL": "SMALL",
+  "SORRY": "SORRY",
+  "STAND": "STAND",
+  "STOP": "STOP",
+  "STORE": "STORE",
+  "STUDENT": "STUDENT",
+  "SUNDAY": "SUNDAY",
+  "TEACHER": "TEACHER",
+  "THANKYOU": "THANK YOU",
+  "THANKYOU2": "THANK YOU",
+  "THERE": "THERE",
+  "THEY": "THEY",
+  "THINK": "THINK",
+  "THIRSTY": "THIRSTY",
+  "THOUSAND": "THOUSAND",
+  "THURSDAY": "THURSDAY",
+  "TIRED": "TIRED",
+  "TODAY": "TODAY",
+  "TOMORROW": "TOMORROW",
+  "TRILLION": "TRILLION",
+  "TUESDAY": "TUESDAY",
+  "UNCLE": "UNCLE",
+  "UNDERSTAND": "UNDERSTAND",
+  "VERY": "VERY",
+  "WAIT": "WAIT",
+  "WANT": "WANT",
+  "WATER": "WATER",
+  "WE": "WE",
+  "WEDNESDAY": "WEDNESDAY",
+  "WEEK": "WEEK",
+  "WHAT": "WHAT",
+  "WHAT2": "WHAT",
+  "WHATISYOURNAME": "WHAT IS YOUR NAME",
+  "WHEN": "WHEN",
+  "WHERE": "WHERE",
+  "WHO": "WHO",
+  "WHY": "WHY",
+  "WITH": "WITH",
+  "WORK": "WORK",
+  "WRONG": "WRONG",
+  "YEAR": "YEAR",
+  "YES": "YES",
+  "YESTERDAY": "YESTERDAY",
+  "YOU": "YOU",
+  "YOU'REWELCOME": "YOU'RE WELCOME",
+  "YOUR": "YOUR",
+  "WALA": "NOTHING",
+  "NONE": "NONE",
 };
 
 enum _SortMode { az, za, newest }
 
-enum _LabelCategory { letter, number, greeting, family, common, emergency, school }
+// Sign list folders, in the order of the FSL sign checklist.
+// [English title, Tagalog title, raw labels]. Words not listed go to Common Words.
+const List<(String, String, Set<String>)> _wordCategories = [
+  ('Greetings', 'Mga Pagbati', {
+    'HELLO', 'GOODMORNING', 'GOODAFTERNOON', 'GOODEVENING', 'GOODBYE',
+    'HOWAREYOU', 'NICETOMEETYOU',
+    'KAMUSTA', 'KAMUSTAKA', 'MAGANDANG UMAGA', 'MAGANDANGARAW',
+    'MAGANDANGGABI', 'MAGANDANGHAPON', 'MAGANDANGTANGHALI',
+    'MASAYAAKONGMAKILALAKA',
+  }),
+  ('Common Words', 'Mga Karaniwang Salita', {}),
+  ('Common Phrases', 'Mga Karaniwang Parirala', {
+    'WHATISYOURNAME', 'MYNAMEIS', 'MYNAMEIS2', "IDON'TUNDERSTAND",
+    'PLEASEREPEAT', "YOU'REWELCOME", 'ILOVEYOU', 'ILOVEYOU.2', 'INEEDHELP',
+    'PLEASESIGNSLOWLY', "I'MFINE", 'IMFINE',
+    'ANONGPANGALANMO', 'INGATKA', 'MABUTIAKO', 'MABUTINAMAN',
+    'HINDIKONAIINTINDIHAN', 'GUSTOMOKUMAIN', 'GUTOMAKO', 'MAHUSAYAKO',
+    'UUWINAAKO', 'ANONGGINAGAWAMO', 'UMINOMNANGTUBIG',
+  }),
+  ('Questions', 'Mga Tanong', {
+    'WHO', 'WHAT', 'WHAT2', 'WHERE', 'WHEN', 'WHY', 'HOW', 'HOWMUCH',
+    'HOWMUCH2', 'HOWMUCH.2',
+    'SINO', 'ANO', 'SAAN', 'KAILAN', 'BAKIT', 'PAANO', 'MAGKANO', 'ALIN',
+    'ILAN', 'KANINONG',
+  }),
+  ('Emergency Words', 'Mga Salita sa Emergency', {
+    'FIRE', 'POLICE', 'AMBULANCE', 'AMBULANCE2', 'DANGER', 'ACCIDENT',
+    'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'VOLCANICERUPTION', 'BUHAWI',
+  }),
+  ('Pronouns', 'Mga Panghalip', {
+    'YOU', 'HE', 'SHE', 'WE', 'THEY', 'MY', 'YOUR',
+    'AKO', 'IKAW', 'SIYA', 'SYA', 'TAYO', 'KAMI', 'SILA', 'KAYO',
+  }),
+  ('Common Actions', 'Mga Karaniwang Kilos', {
+    'GO', 'COME', 'STOP', 'WAIT', 'SIT', 'STAND', 'GIVE', 'KNOW', 'WORK',
+    'SLEEP', 'BUY', 'REMEMBER', 'FORGET', 'THINK',
+    'KUMAIN', 'INUMIN', 'BASAHIN', 'TURO',
+  }),
+  ('Feelings', 'Mga Damdamin', {
+    'HAPPY', 'SAD', 'ANGRY', 'TIRED', 'SCARED', 'EXCITED', 'LOVE',
+  }),
+  ('Family Words', 'Mga Salita sa Pamilya', {
+    'MOTHER', 'FATHER', 'BROTHER', 'SISTER', 'SISTER2', 'GRANDMOTHER',
+    'GRANDFATHER', 'CHILD', 'BABY', 'COUSIN', 'UNCLE', 'AUNT',
+    'AMA-AMA', 'ANAK NA BABAE', 'ANAK NA LALAKI', 'ANAK', 'APO NA BABAE',
+    'APO NA LALAKI', 'ATE', 'BAYAW', 'GINANG', 'GINOO', 'HIPAG', 'HIWALAY',
+    'HIWALAYAN', 'KAMAG-ANAK', 'KAPATID NA LALAKI', 'KAPATID SA LABAS',
+    'KASAL', 'KUYA', 'LOLA', 'LOLO', 'MADRASTA', 'MAGPATIBAY', 'MAY ASAWA',
+    'MGA ANAK', 'MGAANAK', 'NABIYUDA HUSBAND', 'NABIYUDA WIFE', 'NAKASAL',
+    'NANAY', 'PAMANGKIN NEPHEW', 'PAMANGKIN NIECE', 'PAMILYA', 'PANGANGANAK',
+    'PINSAN FEMALE', 'PINSAN MALE', 'SANGGOL', 'TATAY', 'TIYA', 'TIYUHIN',
+    'ULILA', 'WALANG ASAWA', 'MAGULANG', 'MAMA', 'PAPA', 'BABAE GIRL',
+    'BABAE WOMAN', 'LALAKI BOY', 'LALAKI MAN',
+  }),
+  ('Health', 'Kalusugan', {
+    'SICK', 'PAIN', 'FEVER', 'MEDICINE', 'DOCTOR', 'NURSE', 'HOSPITAL',
+  }),
+  ('Food and Drinks', 'Pagkain at Inumin', {
+    'EAT', 'DRINK', 'DRINK2', 'WATER', 'RICE', 'BREAD', 'MILK', 'HUNGRY',
+    'HUNGRY2', 'THIRSTY',
+    'KANIN', 'AGAHAN', 'TANGHALIAN', 'HAPUNAN',
+  }),
+  ('Places', 'Mga Lugar', {'HOME', 'MARKET', 'CHURCH', 'BATHROOM', 'STORE'}),
+  ('School-Related Words', 'Mga Salita sa Paaralan', {
+    'SCHOOL', 'TEACHER', 'STUDENT', 'BOOK', 'PAPER', 'PEN', 'CLASSROOM',
+    'EXAM',
+    'GURO', 'PAARALAN', 'LIBRO', 'LEKTYUR', 'NUMERO',
+  }),
+  ('Time and Dates', 'Oras at Petsa', {
+    'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY',
+    'SUNDAY', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY',
+    'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER', 'DAY', 'WEEK',
+    'MONTH', 'YEAR', 'TODAY', 'TOMORROW', 'YESTERDAY',
+    'ARAW', 'LINGGO', 'BUWAN', 'TAON', 'ISANGBUWAN', 'ISANGLINGGO',
+    'ISANGTAON', 'DALAWANGBUWAN', 'DALAWANGLINGGO', 'DALAWANGTAON',
+    'TATLONGBUWAN', 'TATLONGTAON',
+  }),
+  ('Describing Words', 'Mga Salitang Naglalarawan', {
+    'BEAUTIFUL', 'HANDSOME', 'GOOD', 'BAD', 'BIG', 'SMALL', 'FAST', 'FAST2',
+    'SLOW', 'MORENA',
+  }),
+  ('Directions', 'Mga Direksyon', {
+    'LEFT', 'RIGHT', 'UP', 'DOWN', 'FRONT', 'BACK', 'NEAR', 'FAR', 'INSIDE',
+    'OUTSIDE',
+  }),
+  ('Money and Shopping', 'Pera at Pamimili', {
+    'PAY', 'SELL', 'PRICE', 'CHEAP', 'EXPENSIVE', 'PESO', 'FREE',
+  }),
+  ('Technology', 'Teknolohiya', {
+    'PHONE', 'INTERNET', 'WIFI', 'WI-FI', 'COMPUTER', 'CAMERA', 'VIDEO',
+    'MESSAGE', 'VIDEOCALL', 'KOMPYUTER',
+  }),
+  ('Transportation', 'Transportasyon', {
+    'TRICYCLE', 'JEEPNEY', 'BUS', 'CAR', 'MOTORCYCLE', 'BICYCLE', 'BOAT',
+    'AIRPLANE',
+  }),
+  ('Weather', 'Panahon', {
+    'SUNNY', 'RAINY', 'TYPHOON', 'HOT', 'COLD', 'BAGYO', 'ULAN', 'ULAP',
+  }),
+  ('Colors', 'Mga Kulay', {
+    'RED', 'BLUE', 'YELLOW', 'GREEN', 'BLACK', 'WHITE', 'ORANGE', 'PINK',
+    'BROWN', 'VIOLET',
+    'PULA', 'ASUL', 'DILAW', 'BERDE', 'ITIM', 'PUTI', 'KAHEL', 'ROSAS',
+    'KAYUMANGGI', 'UBE', 'ABO', 'GINTO',
+  }),
+  ('Body Parts', 'Mga Bahagi ng Katawan', {
+    'HEAD', 'HAIR', 'EYES', 'EARS', 'NOSE', 'MOUTH', 'TEETH', 'HAND', 'ARM',
+    'LEG', 'FOOT', 'STOMACH',
+  }),
+  ('Clothes', 'Mga Damit', {
+    'SHIRT', 'PANTS', 'DRESS', 'SHOES', 'SLIPPERS', 'HAT', 'UNIFORM',
+  }),
+  ('Animals', 'Mga Hayop', {
+    'DOG', 'CAT', 'CHICKEN', 'BIRD', 'PIG', 'COW', 'FISH', 'CARABAO',
+  }),
+  ('Jobs', 'Mga Trabaho', {
+    'FARMER', 'FISHERMAN', 'DRIVER', 'COOK', 'CARPENTER', 'VENDOR',
+    'INTERPRETER',
+  }),
+];
 
-// Word labels per folder; any other word goes to Common Words.
-const Set<String> _greetingWords = {
-  'KAMUSTA', 'KAMUSTAKA', 'MAGANDANG UMAGA', 'MAGANDANGARAW',
-  'MAGANDANGGABI', 'MAGANDANGHAPON', 'MAGANDANGTANGHALI', 'SALAMAT',
-  'INGATKA', 'MASAYAAKONGMAKILALAKA', 'MABUTIAKO', 'MABUTINAMAN',
-  'PASENSYAKANA', 'PLEASE', 'ANONGPANGALANMO',
-};
-const Set<String> _familyWords = {
-  'AMA-AMA', 'ANAK NA BABAE', 'ANAK NA LALAKI', 'ANAK', 'APO NA BABAE',
-  'APO NA LALAKI', 'ATE', 'BAYAW', 'GINANG', 'GINOO', 'HIPAG', 'HIWALAY',
-  'HIWALAYAN', 'KAMAG-ANAK', 'KAPATID NA LALAKI', 'KAPATID SA LABAS',
-  'KASAL', 'KUYA', 'LOLA', 'LOLO', 'MADRASTA', 'MAGPATIBAY', 'MAY ASAWA',
-  'MGA ANAK', 'MGAANAK', 'NABIYUDA HUSBAND', 'NABIYUDA WIFE', 'NAKASAL',
-  'NANAY', 'PAMANGKIN NEPHEW', 'PAMANGKIN NIECE', 'PAMILYA', 'PANGANGANAK',
-  'PINSAN FEMALE', 'PINSAN MALE', 'SANGGOL', 'TATAY', 'TIYA', 'TIYUHIN',
-  'ULILA', 'WALANG ASAWA', 'MAGULANG', 'MAMA', 'PAPA', 'BABAE GIRL',
-  'BABAE WOMAN', 'LALAKI BOY', 'LALAKI MAN',
-};
 // Emergency signs: shown with a red warning in Camera Translator
 const Set<String> emergencyWords = {
   'BAGYO', 'BUHAWI', 'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'TYPHOON', 'VOLCANICERUPTION',
-};
-const Set<String> _schoolWords = {
-  'GURO', 'PAARALAN', 'LIBRO', 'BASAHIN', 'LEKTYUR', 'KOMPYUTER', 'TURO',
-  'NUMERO',
 };
 
 // Tagalog number labels (video names) -> numeric value.
@@ -249,22 +717,25 @@ String _badgeText(String raw, String display) {
   return display.length == 1 ? display : display.substring(0, 1);
 }
 
-_LabelCategory _getCategory(String raw) {
+String _getCategory(String raw) {
   final display = displayLabel(raw).trim();
-  final numVal = _numberValue(raw);
-  if (numVal != null) {
-    return _LabelCategory.number;
+  if (_numberValue(raw) != null) return 'Numbers';
+  if (display.length == 1) return 'Fingerspelling';
+  final key = _categoryKey(raw);
+  for (final c in _wordCategories) {
+    if (c.$3.any((w) => _categoryKey(w) == key)) return c.$1;
   }
-  if (display.length == 1) {
-    return _LabelCategory.letter;
-  }
-  final key = raw.trim().toUpperCase();
-  if (_greetingWords.contains(key)) return _LabelCategory.greeting;
-  if (_familyWords.contains(key)) return _LabelCategory.family;
-  if (emergencyWords.contains(key)) return _LabelCategory.emergency;
-  if (_schoolWords.contains(key)) return _LabelCategory.school;
-  return _LabelCategory.common;
+  return 'Common Words';
 }
+
+// Same key for "GOOD MORNING", "GOODMORNING", "HELLO 2 A", "DON'TKNOW2",
+// "DONT KNOW A": drops variant tags, spaces and punctuation.
+String _categoryKey(String raw) => raw
+    .trim()
+    .toUpperCase()
+    .replaceAll(RegExp(r'(\s+\d+)?(\s+[AB])?$'), '')
+    .replaceAll(RegExp(r"[\s'’.\-]"), '')
+    .replaceAll(RegExp(r'\d+$'), '');
 
 class _SignGroupSection {
   final String title;
@@ -273,22 +744,11 @@ class _SignGroupSection {
 }
 
 String _groupTitle(BuildContext context, String title) {
-  switch (title) {
-    case 'Numbers':
-      return context.tr('Numbers', 'Mga Numero');
-    case 'Greetings':
-      return context.tr('Greetings', 'Mga Pagbati');
-    case 'Family Words':
-      return context.tr('Family Words', 'Mga Salita sa Pamilya');
-    case 'Common Words':
-      return context.tr('Common Words', 'Mga Karaniwang Salita');
-    case 'Emergency Words':
-      return context.tr('Emergency Words', 'Mga Salita sa Emergency');
-    case 'School-Related Words':
-      return context.tr('School-Related Words', 'Mga Salita sa Paaralan');
-    default:
-      return title;
+  if (title == 'Numbers') return context.tr('Numbers', 'Mga Numero');
+  for (final c in _wordCategories) {
+    if (c.$1 == title) return context.tr(c.$1, c.$2);
   }
+  return title;
 }
 
 // Row at the top of an opened category that goes back to the category list.
@@ -395,7 +855,12 @@ class _SignsSheetState extends State<SignsSheet> {
   }
 
   List<_SignGroupSection> _getGroupedSections(List<String> labels) {
-    final groups = {for (final c in _LabelCategory.values) c: <String>[]};
+    final order = [
+      'Fingerspelling',
+      'Numbers',
+      for (final c in _wordCategories) c.$1,
+    ];
+    final groups = {for (final t in order) t: <String>[]};
     for (final l in labels) {
       groups[_getCategory(l)]!.add(l);
     }
@@ -444,21 +909,12 @@ class _SignsSheetState extends State<SignsSheet> {
       }
     }
 
-    const titles = {
-      _LabelCategory.letter: 'Fingerspelling',
-      _LabelCategory.number: 'Numbers',
-      _LabelCategory.greeting: 'Greetings',
-      _LabelCategory.family: 'Family Words',
-      _LabelCategory.common: 'Common Words',
-      _LabelCategory.emergency: 'Emergency Words',
-      _LabelCategory.school: 'School-Related Words',
-    };
     final result = <_SignGroupSection>[];
-    for (final c in _LabelCategory.values) {
-      final list = groups[c]!;
+    for (final t in order) {
+      final list = groups[t]!;
       if (list.isEmpty) continue;
-      sortList(list, isNumber: c == _LabelCategory.number);
-      result.add(_SignGroupSection(titles[c]!, list));
+      sortList(list, isNumber: t == 'Numbers');
+      result.add(_SignGroupSection(t, list));
     }
     return result;
   }
