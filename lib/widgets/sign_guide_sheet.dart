@@ -8,6 +8,22 @@ import 'package:salinkamay/utils/language_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+/// "HELLO 2 A" -> "HELLO": the name shared by a sign's A/B variant videos.
+String signVariantBase(String l) {
+  final m = RegExp(r'^(.*?)(?: 2)?(?: [AB])?$').firstMatch(l)!;
+  return m[1]!.isEmpty ? l : m[1]!;
+}
+
+/// True if the video named [video] is [label] itself or a variant of it
+/// ("HELLO 2 A" and "HELLO 2 B" both match "HELLO"; spaces and ' are ignored).
+bool signVideoMatches(String video, String label) {
+  final v = video.toUpperCase(), l = label.toUpperCase();
+  if (v == l) return true;
+  String norm(String s) => s.replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  final vb = signVariantBase(v);
+  return vb != v && norm(vb) == norm(signVariantBase(l));
+}
+
 /// How-to guide for one sign: info text, pictures, the sign's video and
 /// video links. Works for any sign; extra content comes from
 /// assets/guides/guides.json and pictures in assets/guides/.
@@ -15,12 +31,15 @@ class SignGuideSheet extends StatefulWidget {
   final String label;
   final String display;
   final VoidCallback? onPlay;
+  // Plays one named video; used for the per-version buttons when a sign has two variants.
+  final ValueChanged<String>? onPlayLabel;
 
   const SignGuideSheet({
     super.key,
     required this.label,
     required this.display,
     this.onPlay,
+    this.onPlayLabel,
   });
 
   @override
@@ -33,7 +52,9 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
   Map<String, String> _steps = {};
   List<Map<String, String>> _links = [];
   List<String> _images = [];
-  VideoPlayerController? _video;
+  // One video, or both variants (HELLO 2 A / HELLO 2 B) of the same sign.
+  final List<VideoPlayerController> _videos = [];
+  final List<String> _videoLabels = []; // video name of each entry in _videos
   bool _loaded = false;
 
   @override
@@ -44,7 +65,9 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
 
   @override
   void dispose() {
-    _video?.dispose();
+    for (final v in _videos) {
+      v.dispose();
+    }
     super.dispose();
   }
 
@@ -72,7 +95,7 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
       }
     } catch (_) {}
 
-    String? videoPath;
+    final videoPaths = <String>[];
     try {
       final assets = (await AssetManifest.loadFromAssetBundle(
         rootBundle,
@@ -93,14 +116,16 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
         if (!p.startsWith('assets/videos/')) continue;
         final name = p.split('/').last;
         final dot = name.lastIndexOf('.');
-        if (dot != -1 && name.substring(0, dot).toUpperCase() == up) {
-          videoPath = p;
-          break;
+        if (dot == -1) continue;
+        final n = name.substring(0, dot).toUpperCase();
+        if (signVideoMatches(n, up)) {
+          videoPaths.add(p);
         }
       }
+      videoPaths.sort();
     } catch (_) {}
 
-    if (videoPath != null) {
+    for (final videoPath in videoPaths) {
       try {
         // video_player can't open asset names with spaces; use a temp copy.
         final c = videoPath.contains(' ')
@@ -113,7 +138,9 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
           c.dispose();
           return;
         }
-        _video = c;
+        _videos.add(c);
+        final file = videoPath.split('/').last;
+        _videoLabels.add(file.substring(0, file.lastIndexOf('.')));
         c.play();
       } catch (_) {}
     }
@@ -301,14 +328,27 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
               ),
 
             // ── sign video ──
-            if (_video != null)
+            for (int i = 0; i < _videos.length; i++) ...[
+              if (_videos.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    context.tr(
+                      'Version ${String.fromCharCode(65 + i)}',
+                      'Bersyon ${String.fromCharCode(65 + i)}',
+                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: AspectRatio(
-                  aspectRatio: _video!.value.aspectRatio,
-                  child: VideoPlayer(_video!),
+                  aspectRatio: _videos[i].value.aspectRatio,
+                  child: VideoPlayer(_videos[i]),
                 ),
               ),
+              const SizedBox(height: 12),
+            ],
 
             // ── pictures ──
             for (final img in _images) ...[
@@ -370,7 +410,28 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
                 onTap: () => _open(l['url']!),
               ),
 
-            if (widget.onPlay != null) ...[
+            if (widget.onPlayLabel != null && _videoLabels.length > 1) ...[
+              for (int i = 0; i < _videoLabels.length; i++) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF2B6BFF),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(
+                    context.tr(
+                      'Play version ${String.fromCharCode(65 + i)}',
+                      'I-play ang bersyon ${String.fromCharCode(65 + i)}',
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onPlayLabel!(_videoLabels[i]);
+                  },
+                ),
+              ],
+            ] else if (widget.onPlay != null) ...[
               const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(

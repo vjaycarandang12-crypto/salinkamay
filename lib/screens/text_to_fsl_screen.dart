@@ -6,6 +6,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:video_player/video_player.dart';
 import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/utils/language_provider.dart';
+import 'package:salinkamay/widgets/sign_guide_sheet.dart';
 import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
@@ -46,6 +47,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   VideoPlayerController? _idleController;
   int _sequenceId = 0;
   String? _lastPlayedText;
+  bool _lastFromList = false; // last sign came from the sign list (replay it as a video name)
 
   final List<double> _speeds = [1.0, 1.25, 1.5, 2.0, 3.0, 0.5];
   int _speedIndex = 4; // starts at 3.0x every time the screen opens
@@ -116,6 +118,12 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   Future<(String, int, String)?> _englishSignAt(List<String> words, int i) async {
     for (int len = (words.length - i).clamp(1, 4); len >= 1; len--) {
       final phrase = words.sublist(i, i + len).join(' ');
+      // A full video name ("CORRECT B", "HELLO 2 A") plays that video, said without the 2/A/B.
+      final plain = signVariantBase(phrase.toUpperCase());
+      if (len > 1 && plain != phrase.toUpperCase()) {
+        final exact = await _getValidAssetPath(phrase);
+        if (exact != null) return (exact, len, plain.toLowerCase());
+      }
       // Also try without "s", "ed" or "ing" ("needs", "needed", "liking" play NEED, LIKE).
       final forms = [phrase];
       if (phrase.length > 3 && phrase.endsWith('s')) forms.add(phrase.substring(0, phrase.length - 1));
@@ -679,6 +687,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     if (text.trim().isEmpty) return;
 
     _lastPlayedText = text;
+    _lastFromList = fromList;
     final currentSeqId = ++_sequenceId;
     await _tts.stop();
     // Sign list: ENG mode says the English meaning, TAG mode the Tagalog label.
@@ -694,6 +703,16 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
     // Indices said with the Tagalog voice (typed Tagalog in ENG mode).
     final Set<int> tagalogSpoken = {};
     var voiceEnglish = speakEnglish;
+
+    // From the sign list the text is a video name: play exactly that video
+    // (e.g. "HELLO 2 B"), not the words "2" and "B" of its name.
+    if (fromList) {
+      final whole = await _getValidAssetPath(text.trim());
+      if (whole != null) {
+        validAssetPaths.add(whole);
+        words.clear();
+      }
+    }
 
     Future<void> addNumber(int n) async {
       final start = validAssetPaths.length;
@@ -938,7 +957,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         ? _textController.text
         : _lastPlayedText;
     if (text != null && text.trim().isNotEmpty) {
-      _playSequence(text);
+      final fromList = _textController.text.trim().isEmpty && _lastFromList;
+      _playSequence(text, checkLanguage: !fromList, fromList: fromList);
     }
   }
 

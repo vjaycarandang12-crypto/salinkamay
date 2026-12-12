@@ -241,7 +241,8 @@ const Map<String, String> displayNames = {
   "NONE": "WALA",
 };
 
-String displayLabel(String l) => displayNames[l] ?? l;
+// Video names like "HELLO 2 A" show as "HELLO" (both variants share one list row).
+String displayLabel(String l) => displayNames[l] ?? signVariantBase(l);
 
 // English meaning of each word sign, used when the app language is English.
 const Map<String, String> englishNames = {
@@ -826,21 +827,28 @@ class _SignsSheetState extends State<SignsSheet> {
         label: raw,
         display: display,
         onPlay: widget.onPlay == null ? null : () => _play(raw),
+        onPlayLabel: widget.onPlay == null ? null : _play,
       ),
     );
   }
 
+  // How many videos this sign has (HELLO 2 A + HELLO 2 B = 2).
+  int _variantCount(String raw) =>
+      _withVideo.where((n) => signVideoMatches(n, raw)).length;
+
   // Name shown in the list: English meaning when the app is in English.
+  // A sign with two variant videos gets "(2)".
   String _shown(String raw) {
     final n = _numberValue(raw);
     final en = n != null && n >= 0 && int.tryParse(raw.trim()) == null
         ? _englishNumber(n)
         : (englishNames[raw] ?? displayLabel(raw));
-    return context.tr(en, displayLabel(raw));
+    final name = context.tr(en, displayLabel(raw));
+    return _variantCount(raw) > 1 ? '$name (2)' : name;
   }
 
   List<String> get _filtered {
-    return _query.isEmpty
+    final all = _query.isEmpty
         ? List<String>.from(widget.labels)
         : widget.labels
               .where(
@@ -852,6 +860,16 @@ class _SignsSheetState extends State<SignsSheet> {
                     l.toLowerCase().contains(_query),
               )
               .toList();
+    // A sign with two variant videos (HELLO 2 A / HELLO 2 B) is listed once.
+    final first = <String, String>{};
+    for (final l in all) {
+      final b = signVariantBase(l);
+      if (b != l && (first[b] == null || l.compareTo(first[b]!) < 0)) first[b] = l;
+    }
+    return all.where((l) {
+      final b = signVariantBase(l);
+      return b == l || first[b] == l;
+    }).toList();
   }
 
   List<_SignGroupSection> _getGroupedSections(List<String> labels) {
@@ -1222,7 +1240,8 @@ class _SignsSheetState extends State<SignsSheet> {
                                         onPressed: () =>
                                             _showGuide(raw, display),
                                       ),
-                                      if (widget.onPlay != null)
+                                      if (widget.onPlay != null &&
+                                          _variantCount(raw) == 1)
                                         IconButton(
                                           tooltip: context.tr('Play', 'I-play'),
                                           icon: const Icon(

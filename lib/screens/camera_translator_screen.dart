@@ -7,6 +7,7 @@ import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
+import 'package:salinkamay/widgets/sign_guide_sheet.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
 import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/utils/voice_provider.dart';
@@ -281,7 +282,7 @@ String _speakNumbers(String text) => text
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-String displayLabel(String l) => displayNames[l] ?? l;
+String displayLabel(String l) => displayNames[l] ?? signVariantBase(l);
 
 bool _isWordSign(String text) {
   final clean = text.trim();
@@ -2493,6 +2494,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             ),
           ),
           isActive: true,
+          activeColor: _detectMode == 'static'
+              ? const Color(0xFF16A34A) // S = green
+              : _detectMode == 'motion'
+                  ? const Color(0xFFF97316) // M = orange
+                  : const Color(0xFF2B6BFF), // S/M = blue
           enabled: _isCameraEnabled,
           onTap: _cycleDetectMode,
           onLongPress: _showDetectModeSheet,
@@ -2508,6 +2514,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     required bool enabled,
     required VoidCallback onTap,
     VoidCallback? onLongPress,
+    Color activeColor = const Color(0xFF2B6BFF),
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -2520,7 +2527,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: isActive && enabled
-              ? const Color(0xFF2B6BFF)
+              ? activeColor
               : const Color(0x80000000),
           border: Border.all(
             color: isActive && enabled ? Colors.white38 : Colors.white24,
@@ -2529,7 +2536,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           boxShadow: isActive && enabled
               ? [
                   BoxShadow(
-                    color: const Color(0xFF2B6BFF).withValues(alpha: 0.5),
+                    color: activeColor.withValues(alpha: 0.5),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),

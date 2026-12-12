@@ -60,3 +60,17 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
 }
+
+// Also save every release build as SALINKAMAY.apk next to app-release.apk.
+afterEvaluate {
+    tasks.named("assembleRelease") {
+        doLast {
+            val src = layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
+            val dst = rootProject.projectDir.parentFile.resolve("build/app/outputs/flutter-apk/SALINKAMAY.apk")
+            if (src.exists()) {
+                dst.parentFile.mkdirs()
+                src.copyTo(dst, overwrite = true)
+            }
+        }
+    }
+}
