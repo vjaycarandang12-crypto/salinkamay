@@ -248,9 +248,12 @@ const Map<String, String> displayNames = {
 String displayLabel(String l) =>
     displayNames[l] ?? displayNames[_nameKey(l)] ?? signVariantBase(l);
 
-// English name of a sign: "GOOD MORNING", "HELLO 2 A" -> "HELLO".
-String englishLabel(String l) =>
-    englishNames[l] ?? englishNames[_nameKey(l)] ?? signVariantBase(l);
+// English name of a sign: "HELLO 2 A" -> "HELLO", "LIMA" -> "FIVE".
+String englishLabel(String l) {
+  final n = _numberValue(l);
+  if (n != null && n >= 0 && int.tryParse(l.trim()) == null) return _englishNumber(n);
+  return englishNames[l] ?? englishNames[_nameKey(l)] ?? signVariantBase(l);
+}
 
 // "NOT YET" -> "NOTYET", "THANK YOU 2 A" -> "THANKYOU", as in the name maps.
 String _nameKey(String l) => signVariantBase(l).replaceAll(' ', '');
@@ -853,11 +856,7 @@ class _SignsSheetState extends State<SignsSheet> {
   // Name shown in the list: English meaning when the app is in English.
   // A sign with two variant videos gets "(2)".
   String _shown(String raw) {
-    final n = _numberValue(raw);
-    final en = n != null && n >= 0 && int.tryParse(raw.trim()) == null
-        ? _englishNumber(n)
-        : englishLabel(raw);
-    final name = context.tr(en, displayLabel(raw));
+    final name = context.tr(englishLabel(raw), displayLabel(raw));
     return _variantCount(raw) > 1 ? '$name (2)' : name;
   }
 
