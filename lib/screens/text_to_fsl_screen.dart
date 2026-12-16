@@ -123,7 +123,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   bool _lastFromList = false; // last sign came from the sign list (replay it as a video name)
 
   final List<double> _speeds = [1.0, 1.25, 1.5, 2.0, 3.0, 0.5];
-  int _speedIndex = 4; // starts at 3.0x every time the screen opens
+  int _speedIndex = 3; // starts at 2.0x every time the screen opens
   double get _currentSpeed => _speeds[_speedIndex];
 
   final Map<String, bool> _assetExistenceCache = {};
