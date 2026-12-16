@@ -239,10 +239,21 @@ const Map<String, String> displayNames = {
   "WALA": "WALA",
   "GOODMORNING": "MAGANDANG UMAGA",
   "NONE": "WALA",
+  "ALREADY": "NA",
+  "ALWAYS": "PALAGI",
+  "DONTKNOW": "HINDI ALAM",
 };
 
-// Video names like "HELLO 2 A" show as "HELLO" (both variants share one list row).
-String displayLabel(String l) => displayNames[l] ?? signVariantBase(l);
+// Video names like "HELLO 2 A" show as "KUMUSTA" (both variants share one list row).
+String displayLabel(String l) =>
+    displayNames[l] ?? displayNames[_nameKey(l)] ?? signVariantBase(l);
+
+// English name of a sign: "GOOD MORNING", "HELLO 2 A" -> "HELLO".
+String englishLabel(String l) =>
+    englishNames[l] ?? englishNames[_nameKey(l)] ?? signVariantBase(l);
+
+// "NOT YET" -> "NOTYET", "THANK YOU 2 A" -> "THANKYOU", as in the name maps.
+String _nameKey(String l) => signVariantBase(l).replaceAll(' ', '');
 
 // English meaning of each word sign, used when the app language is English.
 const Map<String, String> englishNames = {
@@ -482,6 +493,9 @@ const Map<String, String> englishNames = {
   "YOUR": "YOUR",
   "WALA": "NOTHING",
   "NONE": "NONE",
+  "ALREADY": "ALREADY",
+  "ALWAYS": "ALWAYS",
+  "DONTKNOW": "DON'T KNOW",
 };
 
 enum _SortMode { az, za, newest }
@@ -842,7 +856,7 @@ class _SignsSheetState extends State<SignsSheet> {
     final n = _numberValue(raw);
     final en = n != null && n >= 0 && int.tryParse(raw.trim()) == null
         ? _englishNumber(n)
-        : (englishNames[raw] ?? displayLabel(raw));
+        : englishLabel(raw);
     final name = context.tr(en, displayLabel(raw));
     return _variantCount(raw) > 1 ? '$name (2)' : name;
   }
@@ -854,8 +868,7 @@ class _SignsSheetState extends State<SignsSheet> {
               .where(
                 (l) =>
                     displayLabel(l).toLowerCase().contains(_query) ||
-                    (englishNames[l]?.toLowerCase().contains(_query) ??
-                        false) ||
+                    englishLabel(l).toLowerCase().contains(_query) ||
                     _shown(l).toLowerCase().contains(_query) ||
                     l.toLowerCase().contains(_query),
               )

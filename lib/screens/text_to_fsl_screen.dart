@@ -15,6 +15,79 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+/// Tagalog word/phrase -> English words with that meaning, from the name lists.
+final Map<String, List<String>> tagalogToEnglish = () {
+  final m = <String, List<String>>{
+    // Both WANT and LIKE are "gusto"; WANT is played.
+    'GUSTO': ['WANT'],
+    'KAMUSTA': ['HELLO'],
+    'HINDI KO ALAM': ["DON'T KNOW"],
+    'MAWALANG GALANG': ['EXCUSE ME'],
+    'MAWALANG-GALANG': ['EXCUSE ME'],
+    'MAWALANG GALANG PO': ['EXCUSE ME'],
+  };
+  englishNames.forEach((label, en) {
+    if (label == 'RIGHT') return; // KANAN is a direction, not the CORRECT sign
+    m.putIfAbsent(displayNames[label] ?? label, () => []).add(en);
+  });
+  return m;
+}();
+
+/// English number words at words[i] ("five", "twenty-one", "two hundred fifty"):
+/// (number, words used), or null.
+(int, int)? englishNumberAt(List<String> words, int i) {
+  const small = [
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
+    'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
+    'sixteen', 'seventeen', 'eighteen', 'nineteen',
+  ];
+  const tens = [
+    'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety',
+  ];
+  const scales = {
+    'thousand': 1000, 'million': 1000000,
+    'billion': 1000000000, 'trillion': 1000000000000,
+  };
+  // Value of "seven", "forty" or "forty-two"; -1 if not a number word.
+  int value(String w) {
+    final s = small.indexOf(w);
+    if (s >= 0) return s;
+    final p = w.split('-');
+    final t = tens.indexOf(p[0]);
+    if (t < 0 || p.length > 2) return -1;
+    if (p.length == 1) return (t + 2) * 10;
+    final o = small.indexOf(p[1]);
+    return o >= 1 && o <= 9 ? (t + 2) * 10 + o : -1;
+  }
+
+  int total = 0, part = 0, used = 0;
+  int room = 1000; // the next number word must be smaller than this
+  int lastScale = 1000000000000000;
+  for (int k = i; k < words.length; k++) {
+    final w = words[k].toLowerCase();
+    final v = value(w);
+    if (v >= 0 && v < room && (v > 0 || used == 0)) {
+      part += v;
+      room = v >= 20 && v % 10 == 0 ? 10 : 0;
+    } else if (w == 'hundred' && part >= 1 && part <= 9) {
+      part *= 100;
+      room = 100;
+    } else if (scales.containsKey(w) && part > 0 && scales[w]! < lastScale) {
+      lastScale = scales[w]!;
+      total += part * lastScale;
+      part = 0;
+      room = 1000;
+    } else if (w == 'and' && used > 0 && room >= 100 &&
+        k + 1 < words.length && value(words[k + 1].toLowerCase()) > 0) {
+      continue; // "one hundred and five"
+    } else {
+      break;
+    }
+    used = k - i + 1;
+  }
+  return used == 0 ? null : (total + part, used);
+}
+
 class TextToFslScreen extends StatefulWidget {
   const TextToFslScreen({super.key});
 
@@ -73,9 +146,11 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       'KAYO': ['YOU GUYS'],
       // Avatar sign videos named in English.
       'GOODBYE': ['GOODBYE'],
-      'HUNDRED': ['HUNDRED'],
-      'BILLION': ['BILLION'],
-      'TRILLION': ['TRILLION'],
+      'DAAN': ['HUNDRED'],
+      'BILYON': ['BILLION'],
+      'TRILYON': ['TRILLION'],
+      'LIBO': ['THOUSAND'],
+      'MILYON': ['MILLION'],
       'HELLO 2 A': ['HELLO', 'HI'],
       'GOOD MORNING': ['GOOD MORNING'],
       'GOOD AFTERNOON': ['GOOD AFTERNOON'],
@@ -89,7 +164,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       'SORRY 2': ['SORRY'],
       'HELP': ['HELP'],
       'WANT': ['WANT'],
-      'LIKE A': ['LIKE'],
+      'LIKE': ['LIKE'],
       'NONE A': ['NONE'],
       'CORRECT A': ['CORRECT', 'RIGHT'],
       'WRONG': ['WRONG'],
@@ -161,6 +236,21 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       }
       for (final p in forms) {
         for (final label in _englishToSign[p.toUpperCase()] ?? const []) {
+          final path = await _getValidAssetPath(label);
+          if (path != null) return (path, len, phrase.toLowerCase());
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Tagalog phrase at words[i] (longest first) whose sign video has an English
+  /// name ("KAIBIGAN" plays FRIEND): (video path, words used, text), or null.
+  Future<(String, int, String)?> _tagalogSignAt(List<String> words, int i) async {
+    for (int len = (words.length - i).clamp(1, 4); len >= 1; len--) {
+      final phrase = words.sublist(i, i + len).join(' ');
+      for (final en in tagalogToEnglish[phrase.toUpperCase()] ?? const <String>[]) {
+        for (final label in _englishToSign[en] ?? const <String>[]) {
           final path = await _getValidAssetPath(label);
           if (path != null) return (path, len, phrase.toLowerCase());
         }
@@ -570,7 +660,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
   }
 
   static const Map<String, int> _scaleWords = {
-    'thousand': 1000, 'libo': 1000,
+    'hundred': 100, 'thousand': 1000, 'libo': 1000,
     'million': 1000000, 'milyon': 1000000,
     'billion': 1000000000, 'bilyon': 1000000000,
     'trillion': 1000000000000, 'trilyon': 1000000000000,
@@ -737,13 +827,15 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       }
     }
 
-    Future<void> addNumber(int n) async {
+    Future<void> addNumber(int n, {String? english}) async {
       final start = validAssetPaths.length;
       validAssetPaths.addAll(await _numberAssetPaths(n));
       for (int k = start; k < validAssetPaths.length; k++) {
         // English voice reads digits itself; Tagalog needs them in words.
-        speakOverride[k] = k == start ? (speakEnglish ? '$n' : _numberSpeech(n)) : null;
+        speakOverride[k] =
+            k == start ? english ?? (speakEnglish ? '$n' : _numberSpeech(n)) : null;
       }
+      if (english != null) englishSpoken.add(start);
     }
 
     for (int i = 0; i < words.length; i++) {
@@ -758,6 +850,14 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
           i += en.$2 - 1;
           continue;
         }
+        // Number words ("five", "two hundred fifty") -> Tagalog number signs.
+        final number = englishNumberAt(words, i);
+        if (number != null) {
+          await addNumber(number.$1,
+              english: words.sublist(i, i + number.$2).join(' ').toLowerCase());
+          i += number.$2 - 1;
+          continue;
+        }
       }
       // Typed Tagalog hundreds etc. ("ISANG DAAN") -> ISA + DAAN, said "isang daan".
       final tagalog = _tagalogNumberAt(words, i);
@@ -765,6 +865,17 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         await addNumber(tagalog[0]);
         i += tagalog[1] - 1;
         continue;
+      }
+      // Tagalog words whose video has an English name ("kaibigan" -> FRIEND).
+      if (await _getValidAssetPath(words[i]) == null) {
+        final tl = await _tagalogSignAt(words, i);
+        if (tl != null) {
+          speakOverride[validAssetPaths.length] = tl.$3;
+          tagalogSpoken.add(validAssetPaths.length);
+          validAssetPaths.add(tl.$1);
+          i += tl.$2 - 1;
+          continue;
+        }
       }
       // Typed numbers (e.g. "21", "1,000", "1 million") -> Tagalog number signs.
       final digits = words[i].replaceAll(',', '');
@@ -850,11 +961,9 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         if (speakOverride.containsKey(k)) continue;
         final file = validAssetPaths[k].split('/').last;
         final dot = file.lastIndexOf('.');
-        final en = englishNames[dot != -1 ? file.substring(0, dot) : file];
-        if (en != null) {
-          englishSpoken.add(k);
-          speakOverride[k] = en.replaceAll(RegExp(r'\s*\(.*?\)'), '').toLowerCase().replaceAll('/', ' or ');
-        }
+        final en = englishLabel(dot != -1 ? file.substring(0, dot) : file);
+        englishSpoken.add(k);
+        speakOverride[k] = en.replaceAll(RegExp(r'\s*\(.*?\)'), '').toLowerCase().replaceAll('/', ' or ');
       }
     }
 
