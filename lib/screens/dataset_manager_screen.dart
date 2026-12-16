@@ -197,6 +197,78 @@ class _DatasetManagerScreenState extends State<DatasetManagerScreen> {
     _refreshData();
   }
 
+  Future<void> _deleteAllLabels() async {
+    final files = _allGroups.expand((g) => g.files).toList();
+    String typed = '';
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          scrollable: true,
+          backgroundColor: const Color(0xFF1E1E1E),
+          icon: const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 48),
+          title: const Text('Delete ALL Labels?', style: TextStyle(color: Colors.white)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'CAUTION: This permanently deletes all ${_allGroups.length} labels and ${files.length} CSV files from this phone. This cannot be undone.\n\nType DELETE to continue.',
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                onChanged: (val) => setDialogState(() => typed = val.trim()),
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  hintText: 'DELETE',
+                  hintStyle: TextStyle(color: Colors.white24),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white30)),
+                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.redAccent)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.white12,
+                disabledForegroundColor: Colors.white38,
+              ),
+              onPressed: typed == 'DELETE' ? () => Navigator.pop(ctx, true) : null,
+              child: const Text('Delete All'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _isLoading = true);
+    int failed = 0;
+    for (final fileModel in files) {
+      try {
+        if (await fileModel.file.exists()) {
+          await fileModel.file.delete();
+        }
+      } catch (e) {
+        failed++;
+        debugPrint('Error deleting file: $e');
+      }
+    }
+    await _refreshData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(failed == 0 ? 'All labels deleted' : '$failed files could not be deleted')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final groups = _filteredAndSortedGroups;
@@ -226,6 +298,13 @@ class _DatasetManagerScreenState extends State<DatasetManagerScreen> {
               PopupMenuItem(value: SortOption.fewestFiles, child: Text('Fewest Files', style: TextStyle(color: Colors.white))),
               PopupMenuItem(value: SortOption.newest, child: Text('Newest', style: TextStyle(color: Colors.white))),
             ],
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_forever_rounded),
+            color: Colors.redAccent,
+            disabledColor: Colors.white24,
+            onPressed: _isLoading || _allGroups.isEmpty ? null : _deleteAllLabels,
+            tooltip: 'Delete All Labels',
           ),
         ],
       ),

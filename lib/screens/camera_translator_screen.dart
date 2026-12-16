@@ -251,6 +251,33 @@ const Map<String, String> displayNames = {
   "YOUR": "IYONG",
   "WALA": "WALA",
   "NONE": "WALA",
+  "BACK": "LIKOD",
+  "BICYCLE": "BISIKLETA",
+  "BUS": "BUS",
+  "CAMERA": "KAMERA",
+  "CAR": "KOTSE",
+  "CHEAP": "MURA",
+  "COMPUTER": "KOMPYUTER",
+  "DOWN": "BABA",
+  "EXPENSIVE": "MAHAL",
+  "FAR": "MALAYO",
+  "FREE": "LIBRE",
+  "FRONT": "HARAP",
+  "INSIDE": "LOOB",
+  "INTERNET": "INTERNET",
+  "JEEPNEY": "JEEPNEY",
+  "MOTORCYCLE": "MOTORSIKLO",
+  "NEAR": "MALAPIT",
+  "OUTSIDE": "LABAS",
+  "PAY": "MAGBAYAD",
+  "PHONE": "TELEPONO",
+  "PRICE": "PRESYO",
+  "SELL": "MAGBENTA",
+  "TRICYCLE": "TRAYSIKEL",
+  "UP": "TAAS",
+  "VIDEOCALL": "VIDEO CALL",
+  "VIDEO": "VIDEO",
+  "I-ME": "AKO", // the pronoun; plain "I" is the letter
 };
 // Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
@@ -2790,11 +2817,12 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 const SizedBox(height: 2),
                 Text(
                   _detectedLetter != null ? _label(_detectedLetter!) : '—',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: _textColor,
-                    fontSize: 24,
+                    // Long names (e.g. IKINAGAGALAK KITANG MAKILALA) use smaller text to fit
+                    fontSize: _detectedLetter != null && _label(_detectedLetter!).length > 14 ? 18 : 24,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
