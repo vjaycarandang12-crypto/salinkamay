@@ -269,6 +269,8 @@ const Map<String, String> displayNames = {
   "VIDEOCALL": "VIDEO CALL",
   "VIDEO": "VIDEO",
   "I-ME": "AKO", // the pronoun; plain "I" is the letter
+  "IDONTUNDERSTAND": "HINDI KO NAIINTINDIHAN",
+  "YOUREWELCOME": "WALANG ANUMAN",
 };
 
 // Video names like "HELLO 2 A" show as "KUMUSTA" (both variants share one list row).
@@ -553,6 +555,8 @@ const Map<String, String> englishNames = {
   "VIDEOCALL": "VIDEO CALL",
   "VIDEO": "VIDEO",
   "I-ME": "I", // the pronoun; plain "I" is the letter
+  "IDONTUNDERSTAND": "I DON'T UNDERSTAND",
+  "YOUREWELCOME": "YOU'RE WELCOME",
 };
 
 enum _SortMode { az, za, newest }
