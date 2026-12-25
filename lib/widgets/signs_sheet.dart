@@ -930,16 +930,18 @@ class _SignsSheetState extends State<SignsSheet> {
                     l.toLowerCase().contains(_query),
               )
               .toList();
-    // A sign with two variant videos (HELLO 2 A / HELLO 2 B) is listed once.
+    // A sign with variants (HELLO 2 A / HELLO 2 B, DRINK / DRINK2) is listed once.
+    String key(String l) {
+      final k = _categoryKey(l);
+      return k.isEmpty ? l : k; // plain numbers like "12" have no key
+    }
+
     final first = <String, String>{};
     for (final l in all) {
-      final b = signVariantBase(l);
-      if (b != l && (first[b] == null || l.compareTo(first[b]!) < 0)) first[b] = l;
+      final k = key(l);
+      if (first[k] == null || l.compareTo(first[k]!) < 0) first[k] = l;
     }
-    return all.where((l) {
-      final b = signVariantBase(l);
-      return b == l || first[b] == l;
-    }).toList();
+    return all.where((l) => first[key(l)] == l).toList();
   }
 
   List<_SignGroupSection> _getGroupedSections(List<String> labels) {

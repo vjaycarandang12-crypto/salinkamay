@@ -8,6 +8,7 @@ import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
 import 'package:salinkamay/widgets/sign_guide_sheet.dart';
+import 'package:salinkamay/widgets/signs_list_button.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
 import 'package:salinkamay/utils/language_provider.dart';
 import 'package:salinkamay/utils/voice_provider.dart';
@@ -437,8 +438,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         Icons.waving_hand_rounded,
         const Color(0xFFFBBF24),
         _t('MOTION SIGN', 'MOTION NA SIGN'),
-        _t('Words and phrases. Just move your hands, then rest them. The whole motion is read as one word.',
-            'Salita at parirala. Igalaw lang ang kamay, tapos ipahinga. Ang buong galaw ay babasahin bilang isang salita.')
+        _t('Words and phrases. **Start with your hands still**, then **do the whole sign** at normal speed. When you **stop and rest your hands** or **completely hide your hands**, the app reads the **whole motion** as **one word**. Keep your **hands in the camera** while signing, and **pause briefly** before the next word.',
+            'Salita at parirala. **Magsimula nang steady ang kamay**, tapos **gawin ang buong sign** sa normal na bilis. Kapag **tumigil at ipinahinga ang kamay** o **itinago nang buo ang kamay**, babasahin ang **buong galaw** bilang **isang salita**. Panatilihing **kita ang kamay sa camera** habang nagsa-sign, at **huminto sandali** bago ang susunod na salita.')
       ),
       (
         Icons.tune_rounded,
@@ -455,11 +456,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             'May mga letra (J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign.')
       ),
       (
-        Icons.menu_book_rounded,
+        Icons.sign_language_rounded,
         const Color(0xFF34D399),
         _t('Read the sign list first', 'Basahin muna ang sign list'),
-        _t('Tap ⓘ at the top. Only listed signs are detected, so learn the FSL signs before you use the camera.',
-            'Pindutin ang ⓘ sa itaas. Mga nasa listahan lang ang nadedetect, kaya aralin muna ang mga FSL sign bago gamitin ang camera.')
+        _t('Tap the white **SIGNS** button at the top. Only listed signs are detected, so learn the FSL signs before you use the camera.',
+            'Pindutin ang puting **MGA SIGN** button sa itaas. Mga nasa listahan lang ang nadedetect, kaya aralin muna ang mga FSL sign bago gamitin ang camera.')
       ),
     ];
 
@@ -539,11 +540,25 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(height: 2),
-                                    Text(it.$4,
-                                        style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15,
-                                            height: 1.3)),
+                                    // **word** = highlighted in the card's color.
+                                    Text.rich(
+                                      TextSpan(children: [
+                                        for (final (i, part)
+                                            in it.$4.split('**').indexed)
+                                          TextSpan(
+                                              text: part,
+                                              style: i.isOdd
+                                                  ? TextStyle(
+                                                      color: it.$2,
+                                                      fontWeight:
+                                                          FontWeight.bold)
+                                                  : null),
+                                      ]),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          height: 1.3),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -567,7 +582,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                         borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(_t('Got it', 'Sige'),
+                  child: Text(_t('Got it', 'Okay'),
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.bold)),
                 ),
@@ -1875,22 +1890,22 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               Navigator.pushReplacementNamed(context, routeName);
             }
           },
-          destinations: const [
+          destinations: [
             NavigationRailDestination(
-              icon: Icon(Icons.home_filled),
-              label: Text('Home'),
+              icon: const Icon(Icons.home_filled),
+              label: Text(_t('Home', 'Simula')),
             ),
             NavigationRailDestination(
-              icon: Icon(Icons.camera_alt),
-              label: Text('Camera'),
+              icon: const Icon(Icons.camera_alt),
+              label: Text(_t('Camera', 'Kamera')),
             ),
-            NavigationRailDestination(
+            const NavigationRailDestination(
               icon: Icon(Icons.forum_rounded),
               label: Text('FSL'),
             ),
             NavigationRailDestination(
-              icon: Icon(Icons.settings),
-              label: Text('Settings'),
+              icon: const Icon(Icons.settings),
+              label: Text(_t('Settings', 'Mga Setting')),
             ),
           ],
         ),
@@ -2666,34 +2681,39 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             ),
             onPressed: () => Navigator.pop(context),
           ),
-          if (isCompact)
-            const Text(
-              'Camera Translator',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            )
-          else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Camera Translator',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+          // Shrinks instead of overflowing on narrow phones.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: isCompact
+                  ? const Text(
+                    'Camera Translator',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  )
+                  : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Camera Translator',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        context.tr('FSL to Text/Voice', 'FSL sa Text/Boses'),
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  context.tr('FSL to Text/Voice', 'FSL sa Text/Boses'),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
             ),
+          ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2705,14 +2725,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 ),
                 onPressed: _toggleAutoSpeak,
               ),
-              IconButton(
-                icon: const Icon(
-                  Icons.info_outline_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-                onPressed: () => _showSignsSheet(context),
-              ),
+              SignsListButton(onPressed: () => _showSignsSheet(context)),
             ],
           ),
         ],

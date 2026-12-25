@@ -10,6 +10,7 @@ import 'package:salinkamay/widgets/sign_guide_sheet.dart';
 import 'package:salinkamay/utils/voice_provider.dart';
 import 'package:salinkamay/widgets/app_header.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
+import 'package:salinkamay/widgets/signs_list_button.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
@@ -406,11 +407,11 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             'Ang salitang walang sign ay isa-isang letra ang ime-sign.')
       ),
       (
-        Icons.menu_book_rounded,
+        Icons.sign_language_rounded,
         const Color(0xFF34D399),
         t('Check the list, spell it right', 'Basahin ang list, tamang spelling'),
-        t('Tap the ⓘ button to read the sign list first. Type the word with the correct spelling, or it will not match a sign.',
-            'Pindutin ang ⓘ button para basahin muna ang sign list. I-type nang tama ang spelling, kung hindi ay hindi ito tutugma sa sign.')
+        t('Tap the white SIGNS button at the top to read the sign list first. Type the word with the correct spelling, or it will not match a sign.',
+            'Pindutin ang puting MGA SIGN button sa itaas para basahin muna ang sign list. I-type nang tama ang spelling, kung hindi ay hindi ito tutugma sa sign.')
       ),
     ];
     return showDialog<void>(
@@ -1188,14 +1189,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
             ),
             onPressed: _toggleSpeaker,
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.info_outline_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
-            onPressed: () => _showSignsSheet(context),
-          ),
+          SignsListButton(onPressed: () => _showSignsSheet(context)),
         ],
       ),
       body: SafeArea(

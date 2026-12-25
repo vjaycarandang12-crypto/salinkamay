@@ -940,12 +940,12 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     Log.e("CLIP", "Error running CLIP prediction: ${e.message}", e)
                     runOnUiThread {
-                        Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("Segment captured: $originalLength frames", "Nakuha ang galaw: $originalLength frames"), Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {
                 runOnUiThread {
-                    Toast.makeText(this, "Segment captured: $originalLength frames", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr("Segment captured: $originalLength frames", "Nakuha ang galaw: $originalLength frames"), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1927,6 +1927,11 @@ class MainActivity : FlutterActivity() {
     }
 
 
+    // Popup text in the app language (saved by the Flutter LanguageProvider).
+    private fun tr(en: String, tl: String): String =
+        if (getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                .getBoolean("flutter.isTagalog", false)) tl else en
+
     private fun toggleSkeleton() {
         isSkeletonVisible = !isSkeletonVisible
         handOverlay.isSkeletonVisible = isSkeletonVisible
@@ -1938,7 +1943,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         val status = if (isSkeletonVisible) "ON" else "OFF"
-        Toast.makeText(this, "Skeleton Landmarks: $status", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Skeleton Landmarks: $status", "Guhit sa kamay: NAKA-$status"), Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleCameraActiveState() {
@@ -1975,7 +1980,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         val status = if (isCameraEnabled) "ON" else "OFF"
-        Toast.makeText(this, "Camera: $status", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Camera: $status", "Kamera: NAKA-$status"), Toast.LENGTH_SHORT).show()
     }
 
     private fun updateRecordHandChip(

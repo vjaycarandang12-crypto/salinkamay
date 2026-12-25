@@ -72,7 +72,7 @@ const List<GuideSection> guideSections = [
             ),
           ),
           GuideItem(
-            icon: Icons.menu_book_rounded,
+            icon: Icons.sign_language_rounded,
             title: Bi('Sign List', 'Listahan ng Sign'),
             body: Bi(
               'See every sign the app knows and learn how to do each one.',
@@ -160,9 +160,9 @@ const List<GuideSection> guideSections = [
             body: Bi('When on, the app says each sign out loud as soon as it is detected. Tap to turn on/off.', 'Kapag naka-on, sinasabi agad ng app ang bawat sign na nakikita. I-tap para i-on/i-off.'),
           ),
           GuideItem(
-            icon: Icons.info_outline_rounded,
+            icon: Icons.sign_language_rounded,
             title: Bi('Sign List', 'Listahan ng Sign'),
-            body: Bi('Shows all signs the app can detect and how to do them.', 'Ipinapakita ang lahat ng sign na kayang makita ng app at kung paano gawin.'),
+            body: Bi('Tap the white SIGNS button to see all signs the app can detect.', 'I-tap ang puting MGA SIGN button para makita ang lahat ng sign na nade-detect ng app.'),
           ),
         ],
       ),
@@ -287,7 +287,7 @@ const List<GuideSection> guideSections = [
         title: Bi('Buttons', 'Mga Button'),
         items: [
           GuideItem(icon: Icons.volume_up_rounded, title: Bi('Speaker', 'Speaker'), body: Bi('Turns the voice on/off while signs are playing.', 'Ini-on/off ang boses habang nagpe-play ang mga sign.')),
-          GuideItem(icon: Icons.info_outline_rounded, title: Bi('Sign List', 'Listahan ng Sign'), body: Bi('Browse all signs and tap play to watch one.', 'Tingnan ang lahat ng sign at i-tap ang play para panoorin.')),
+          GuideItem(icon: Icons.sign_language_rounded, title: Bi('Sign List', 'Listahan ng Sign'), body: Bi('Tap the white SIGNS button to browse all signs, then tap play to watch one.', 'I-tap ang puting MGA SIGN button para tingnan ang lahat ng sign at i-tap ang play para panoorin.')),
           GuideItem(badge: '1.0x', title: Bi('Playback speed', 'Bilis ng play'), body: Bi('Tap to change the speed: 1x, 1.25x, 1.5x, 2x, 3x, 0.5x.', 'I-tap para palitan ang bilis: 1x, 1.25x, 1.5x, 2x, 3x, 0.5x.')),
           GuideItem(icon: Icons.replay_rounded, title: Bi('Replay', 'Ulitin'), body: Bi('Plays the last sentence again.', 'I-play ulit ang huling pangungusap.')),
           GuideItem(
@@ -303,15 +303,15 @@ const List<GuideSection> guideSections = [
   // ───────────────────────────── Sign List
   GuideSection(
     id: 'signs',
-    icon: Icons.menu_book_rounded,
+    icon: Icons.sign_language_rounded,
     title: Bi('Sign List & How to Sign', 'Listahan ng Sign at Paano Mag-sign'),
     subtitle: Bi('Find and learn signs', 'Maghanap at matuto ng sign'),
     pages: [
       GuidePage(
         title: Bi('Sign List', 'Listahan ng Sign'),
         intro: Bi(
-          'Open it with the (i) button in Camera Translator or Text to FSL.',
-          'Buksan gamit ang (i) button sa Camera Translator o Text to FSL.',
+          'Open it with the white SIGNS button at the top of Camera Translator or Text to FSL.',
+          'Buksan gamit ang puting MGA SIGN button sa itaas ng Camera Translator o Text to FSL.',
         ),
         items: [
           GuideItem(icon: Icons.folder_rounded, title: Bi('Categories', 'Mga Kategorya'), body: Bi('Signs are grouped (Numbers, Greetings, Family, and more). Tap a folder to open it.', 'Naka-grupo ang mga sign (Numero, Pagbati, Pamilya, at iba pa). I-tap ang folder para buksan.')),
