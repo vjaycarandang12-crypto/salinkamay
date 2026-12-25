@@ -236,7 +236,6 @@ const Map<String, String> displayNames = {
   "YOU": "IKAW",
   "YOU'REWELCOME": "WALANG ANUMAN",
   "YOUR": "IYONG",
-  "WALA": "WALA",
   "GOODMORNING": "MAGANDANG UMAGA",
   "NONE": "WALA",
   "ALREADY": "NA",
@@ -523,7 +522,6 @@ const Map<String, String> englishNames = {
   "YOU": "YOU",
   "YOU'REWELCOME": "YOU'RE WELCOME",
   "YOUR": "YOUR",
-  "WALA": "NOTHING",
   "NONE": "NONE",
   "ALREADY": "ALREADY",
   "ALWAYS": "ALWAYS",
@@ -684,6 +682,8 @@ const List<(String, String, Set<String>)> _wordCategories = [
 
 // Emergency signs: shown with a red warning in Camera Translator
 const Set<String> emergencyWords = {
+  'FIRE', 'POLICE', 'AMBULANCE', 'AMBULANCE2', 'DANGER', 'ACCIDENT',
+  'HELP', 'INEEDHELP',
   'BAGYO', 'BUHAWI', 'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'TYPHOON', 'VOLCANICERUPTION',
 };
 

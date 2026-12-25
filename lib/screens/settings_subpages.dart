@@ -120,18 +120,18 @@ class AboutPage extends StatelessWidget {
           ),
           InfoCard(
             title: context.tr('Key Features', 'Mga Pangunahing Feature'),
-            content: context.tr('• Real-time FSL to Text/Voice translation from the camera\n• Static signs (letters and numbers 1–9)\n• Motion signs (words, phrases, numbers 10–29, J, Z, Ñ)\n• Emergency signs shown with a warning\n• Text-to-FSL: type or speak and an avatar signs it (214 signs)\n• English and Tagalog, with male or female voice\n• Sign list and in-app guides\n• AI recognition works offline on the device', '• Real-time na pagsasalin ng FSL sa Text/Boses mula sa camera\n• Static signs (mga letra at numerong 1–9)\n• Motion signs (mga salita, parirala, numerong 10–29, J, Z, Ñ)\n• Emergency signs na may babala\n• Text-to-FSL: mag-type o magsalita at ime-sign ito ng avatar (214 sign)\n• English at Tagalog, may boses na lalaki o babae\n• Sign list at mga gabay sa app\n• Gumagana kahit offline ang AI recognition sa device'),
+            content: context.tr('• Real-time FSL to Text/Voice translation from the camera (258 signs)\n• Static signs (letters and numbers 1–9)\n• Motion signs (words, phrases, numbers 10–29, J, Z, Ñ)\n• Warning for emergency signs like FIRE, POLICE, AMBULANCE, EARTHQUAKE and HELP\n• Text-to-FSL: type or speak and an avatar signs it (214 signs)\n• English and Tagalog, with male or female voice\n• Sign list (SIGNS button) with how-to guides, and an App Guide\n• AI recognition works offline on the device', '• Real-time na pagsasalin ng FSL sa Text/Boses mula sa camera (258 sign)\n• Static signs (mga letra at numerong 1–9)\n• Motion signs (mga salita, parirala, numerong 10–29, J, Z, Ñ)\n• Babala sa mga emergency na sign gaya ng SUNOG, PULIS, AMBULANSIYA, LINDOL at TULONG\n• Text-to-FSL: mag-type o magsalita at ime-sign ito ng avatar (214 sign)\n• English at Tagalog, may boses na lalaki o babae\n• Listahan ng sign (MGA SIGN button) na may gabay kung paano i-sign, at Gabay sa App\n• Gumagana kahit offline ang AI recognition sa device'),
             icon: Icons.featured_play_list_outlined,
           ),
           InfoCard(
             title: context.tr('About the AI Model', 'Tungkol sa AI Model'),
-            content: context.tr('SALINKAMAY uses MediaPipe to track hand landmarks from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 225 moving signs from a short clip of hand movement.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang hand landmarks mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 225 sign na may galaw mula sa maikling clip ng galaw ng kamay.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.'),
+            content: context.tr('SALINKAMAY uses MediaPipe to track your hands and face from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 225 moving signs from a short clip of hand movement, and where the hands are near the face and body.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.\n\nThe AI can make mistakes, so check important messages.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang iyong kamay at mukha mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 225 sign na may galaw mula sa maikling clip ng galaw ng kamay, at kung nasaan ang kamay sa mukha at katawan.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.\n\nMaaaring magkamali ang AI, kaya i-check ang mahahalagang mensahe.'),
             icon: Icons.psychology_outlined,
             actions: const [Icon(Icons.memory_rounded, color: Colors.grey, size: 20)],
           ),
           InfoCard(
             title: context.tr('Technical Information', 'Teknikal na Impormasyon'),
-            content: 'Development Framework: Flutter + Kotlin (Android)\nHand Tracking: MediaPipe Hand Landmarker\nModels: Dense Neural Network (static), 1D Convolutional Neural Network (motion)\nRuntime: TensorFlow Lite (on-device)\nDataset: Team SALINKAMAY FSL recordings\nVersion: 1.0.0',
+            content: 'Development Framework: Flutter + Kotlin (Android)\nHand and Face Tracking: MediaPipe Hand Landmarker, Face Landmarker\nModels: Dense Neural Network (static), 1D Convolutional Neural Network (motion)\nRuntime: TensorFlow Lite (on-device)\nDataset: Team SALINKAMAY FSL recordings\nVersion: 1.0.0',
             icon: Icons.settings_ethernet,
           ),
           InfoCard(
@@ -186,7 +186,7 @@ class DevelopersPage extends StatelessWidget {
           _buildAdviserCard(context, 'IAN TITUS F. RAMONES', 'Technical Adviser', 'BSIT CPT Program Chairperson', 'assets/images/ramones.jpg', Icons.engineering_rounded),
           _buildAdviserCard(context, 'IMELDA A. TANGALIN, DPM, Ph.D.', 'Research Adviser', 'SLSU Gumaca Campus Director', 'assets/images/tangalin.jpg', Icons.menu_book_rounded),
           const SizedBox(height: 20),
-          Center(child: Text(context.tr('Last updated: December 6, 2026', 'Huling update: December 6, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
+          Center(child: Text(context.tr('Last updated: December 25, 2026', 'Huling update: December 25, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
         ],
       ),
     );
@@ -346,7 +346,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              context.tr('Effective Date: July 20, 2026\nLast Updated: December 6, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: December 6, 2026'),
+              context.tr('Effective Date: July 20, 2026\nLast Updated: December 25, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: December 25, 2026'),
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),
@@ -359,7 +359,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             
             TermsSectionCard(
               title: context.tr('2. About SALINKAMAY', '2. Tungkol sa SALINKAMAY'),
-              content: context.tr('SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation with an avatar, in English or Tagalog\n• A sign list and in-app guides\n• Offline, on-device AI recognition', 'Ang SALINKAMAY ay isang AI-powered na Filipino Sign Language (FSL) Translator na binuo ng mga mag-aaral ng Southern Luzon State University (SLSU) para sa edukasyon, pananaliksik, at komunikasyon.\n\nIbinibigay ng application ang:\n\n• Real-time na pagkilala ng FSL gamit ang camera ng device\n• Text-to-FSL na pagsasalin gamit ang avatar, sa English o Tagalog\n• Sign list at mga gabay sa app\n• Offline na AI recognition sa mismong device'),
+              content: context.tr('SALINKAMAY is an AI-powered Filipino Sign Language (FSL) Translator developed by students of Southern Luzon State University (SLSU) for educational, research, and communication purposes.\n\nThe application provides:\n\n• Real-time FSL recognition using the device camera\n• Text-to-FSL translation with an avatar, in English or Tagalog\n• A warning when an emergency sign is detected\n• A sign list and in-app guides\n• Offline, on-device AI recognition', 'Ang SALINKAMAY ay isang AI-powered na Filipino Sign Language (FSL) Translator na binuo ng mga mag-aaral ng Southern Luzon State University (SLSU) para sa edukasyon, pananaliksik, at komunikasyon.\n\nIbinibigay ng application ang:\n\n• Real-time na pagkilala ng FSL gamit ang camera ng device\n• Text-to-FSL na pagsasalin gamit ang avatar, sa English o Tagalog\n• Babala kapag may na-detect na emergency na sign\n• Sign list at mga gabay sa app\n• Offline na AI recognition sa mismong device'),
               icon: Icons.info_outline,
             ),
             
