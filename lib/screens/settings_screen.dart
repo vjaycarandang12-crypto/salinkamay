@@ -176,12 +176,14 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       const Icon(Icons.school, size: 32, color: Colors.green),
                       const SizedBox(width: 10),
-                      Column(
+                      Flexible(
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('SLSU Gumaca', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue)),
                           const Text('Southern Luzon State University – Gumaca Campus', style: TextStyle(fontSize: 10)),
                         ],
+                      ),
                       ),
                     ],
                   ),

@@ -301,7 +301,7 @@ class DevelopersPage extends StatelessWidget {
                     children: [
                       Icon(roleIcon, size: 16, color: Colors.grey),
                       const SizedBox(width: 5),
-                      const Text('Team SALINKAMAY', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      const Flexible(child: Text('Team SALINKAMAY', style: TextStyle(fontSize: 12, color: Colors.grey))),
                     ],
                   ),
                   Text(
@@ -532,13 +532,15 @@ class ContactUsPage extends StatelessWidget {
               children: [
                 Icon(icon, color: isDark ? AppTheme.accentBlue : AppTheme.primaryBlue),
                 const SizedBox(width: 10),
-                Text(
+                Expanded(
+                  child: Text(
                   title,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.white : Colors.black,
                   ),
+                ),
                 ),
               ],
             ),

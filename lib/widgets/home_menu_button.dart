@@ -72,9 +72,10 @@ class HomeMenuButton extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 18,
+                                // Very narrow phones: smaller, so words don't split
+                                fontSize: MediaQuery.sizeOf(context).width < 300 ? 14 : 18,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

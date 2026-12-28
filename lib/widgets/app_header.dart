@@ -49,50 +49,12 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
         padding: EdgeInsets.only(top: statusBarHeight),
         child: SizedBox(
           height: contentHeight,
-          child: Stack(
-            children: [
-              // Centered title & subtitle
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 52),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.normal,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-
-              // Back button (left, min 48dp touch target)
-              if (showBackButton)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
+          // Keeps the title centered, but moves it aside when the buttons need the room
+          child: NavigationToolbar(
+            middleSpacing: 4,
+            // Back button (left, min 48dp touch target)
+            leading: showBackButton
+                ? IconButton(
                     constraints:
                         const BoxConstraints(minWidth: 48, minHeight: 48),
                     icon: const Icon(Icons.arrow_back_ios_new_rounded,
@@ -103,19 +65,40 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                             Navigator.pop(context);
                           }
                         },
+                  )
+                : null,
+            // Title & subtitle: shrink instead of running under the buttons
+            middle: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-
-              // Actions (right, e.g. info icon, min 48dp touch target)
-              if (actions != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: actions!,
-                  ),
-                ),
-            ],
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            // Actions (right, e.g. info icon, min 48dp touch target)
+            trailing: actions != null
+                ? Row(mainAxisSize: MainAxisSize.min, children: actions!)
+                : null,
           ),
         ),
       ),

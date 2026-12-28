@@ -429,6 +429,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // No icon on very short screens (landscape), so the text still fits
+              if (MediaQuery.sizeOf(dialogContext).height >= 480) ...[
               Container(
                 width: 60,
                 height: 60,
@@ -440,6 +442,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                     color: Colors.white, size: 34),
               ),
               const SizedBox(height: 14),
+              ],
               Text(
                 t('What is Text to FSL?', 'Ano ang Text to FSL?'),
                 textAlign: TextAlign.center,
@@ -1214,6 +1217,15 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Side by side when there is little height (landscape or keyboard open)
+                  Wrap(
+                    direction: MediaQuery.sizeOf(context).height -
+                                MediaQuery.viewInsetsOf(context).bottom <
+                            420
+                        ? Axis.horizontal
+                        : Axis.vertical,
+                    spacing: 10,
+                    children: [
                   _buildControlButton(
                     label: 'Playback speed',
                     onPressed: _cyclePlaybackSpeed,
@@ -1226,7 +1238,6 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
                   _buildControlButton(
                     label: 'Replay animation',
                     onPressed: _replaySequence,
@@ -1235,6 +1246,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                       color: Colors.white,
                       size: 26,
                     ),
+                  ),
+                    ],
                   ),
                   const SizedBox(height: 12),
 

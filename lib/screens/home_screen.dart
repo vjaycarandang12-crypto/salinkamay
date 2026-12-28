@@ -104,9 +104,9 @@ class HomeScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(20.0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
+          Expanded(
+            child: Row(
             children: [
               Container(
                 decoration: BoxDecoration(
@@ -129,7 +129,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
+              // Shrinks instead of overflowing on narrow phones
+              Expanded(
+                child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -151,8 +156,12 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              ),
+              ),
             ],
           ),
+          ),
+          const SizedBox(width: 12),
           // Dot Pattern Placeholder
           _buildDotPattern(context),
         ],
@@ -211,7 +220,11 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
+      child: LayoutBuilder(builder: (context, box) {
+        // On narrow phones the avatar and the text both get smaller so they don't overlap
+        final avatarWidth = (box.maxWidth * 0.42).clamp(0.0, 150.0);
+        final textWidth = (box.maxWidth - 25 - avatarWidth * 0.95).clamp(0.0, 190.0);
+        return Stack(
         clipBehavior: Clip.none,
         children: [
           // Soft circle behind the avatar
@@ -240,7 +253,7 @@ class HomeScreen extends StatelessWidget {
               children: [
                 // Title stays left of the avatar; shrinks instead of running under it
                 SizedBox(
-                  width: 190,
+                  width: textWidth,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -255,7 +268,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 190,
+                  width: textWidth,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -271,7 +284,7 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
-                  width: 180,
+                  width: textWidth,
                   child: Text(
                     context.tr(
                       'We\'re glad to have you here. Let\'s explore signs together and break communication barriers.',
@@ -285,7 +298,14 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildBadges(context),
+                SizedBox(
+                  width: textWidth,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _buildBadges(context),
+                  ),
+                ),
               ],
             ),
           ),
@@ -296,13 +316,14 @@ class HomeScreen extends StatelessWidget {
             top: -25,
             child: Image.asset(
               'assets/images/MINI AVATAR.png',
-              width: 150,
+              width: avatarWidth,
               fit: BoxFit.contain,
               alignment: Alignment.bottomRight,
             ),
           ),
         ],
-      ),
+      );
+      }),
     );
   }
 

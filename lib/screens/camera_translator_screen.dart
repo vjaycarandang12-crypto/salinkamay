@@ -480,6 +480,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // No icon on very short screens (landscape), so the text still fits
+              if (MediaQuery.sizeOf(dialogContext).height >= 480) ...[
               Container(
                 width: 60,
                 height: 60,
@@ -491,6 +493,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                     color: Colors.white, size: 34),
               ),
               const SizedBox(height: 14),
+              ],
               Text(
                 _t('How Detection Works', 'Paano Gumagana ang Detection'),
                 textAlign: TextAlign.center,
@@ -2632,12 +2635,17 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             ),
           ),
           const SizedBox(width: 6),
-          Text(
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
             context.tr(label, _expressionTl[label] ?? label),
             style: TextStyle(
               color: isSelected ? Colors.white : Colors.white70,
               fontSize: 11,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
             ),
           ),
         ],
@@ -2900,13 +2908,15 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             children: [
               const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF60A5FA), size: 18),
               const SizedBox(width: 8),
-              Text(
+              Expanded(
+                child: Text(
                 context.tr('Recognized Words', 'Mga Nakilalang Salita'),
                 style: TextStyle(
                   color: _textColor,
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                 ),
+              ),
               ),
             ],
           ),
@@ -3035,9 +3045,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
               children: [
                 Icon(Icons.auto_awesome, color: _mutedColor, size: 18),
                 const SizedBox(width: 8),
-                Text(
+                Expanded(
+                  child: Text(
                   context.tr('No words recognized yet', 'Wala pang nakikilalang salita'),
                   style: TextStyle(color: _mutedColor, fontSize: 15),
+                ),
                 ),
               ],
             )
@@ -3136,12 +3148,17 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                               ),
                               const SizedBox(width: 6),
                             ],
-                            Text(
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
                               textToShow,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
+                              ),
+                            ),
                               ),
                             ),
                           ],
@@ -3276,11 +3293,13 @@ class _ScrollHintState extends State<_ScrollHint> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(widget.label,
+                      Flexible(
+                        child: Text(widget.label,
                           style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.bold)),
+                      ),
                       const SizedBox(width: 4),
                       const Icon(Icons.keyboard_arrow_down_rounded,
                           color: Colors.white, size: 20),

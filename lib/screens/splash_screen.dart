@@ -68,7 +68,13 @@ class _SplashScreenState extends State<SplashScreen>
             Positioned(bottom: -100, left: -70, child: _circle(260)),
 
             // Logo, name and tagline
-            Center(
+            // (shrinks on small or landscape screens and stays above the loading text)
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16,
+                  MediaQuery.sizeOf(context).height < 480 ? 140 : 16),
+              child: Center(
+              child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -154,6 +160,8 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ],
+              ),
+              ),
               ),
             ),
 
