@@ -168,7 +168,7 @@ const List<GuideSection> guideSections = [
       ),
       GuidePage(
         title: Bi('Camera Buttons', 'Mga Button ng Camera'),
-        intro: Bi('These buttons are beside the camera.', 'Nasa tabi ng camera ang mga button na ito.'),
+        intro: Bi('These buttons are on the right side of the camera.', 'Nasa kanang bahagi ng camera ang mga button na ito.'),
         items: [
           GuideItem(icon: Icons.flash_on, title: Bi('Flash', 'Flash'), body: Bi('Tap to turn the light on/off. Use it in dark places. If your phone has no front flash, the screen turns bright white to light your face. Press and hold to choose Flash, Screen light, or both.', 'I-tap para i-on/i-off ang ilaw. Gamitin sa madilim na lugar. Kung walang front flash ang phone, magiging maliwanag na puti ang screen para mailawan ang mukha mo. Pindutin nang matagal para pumili ng Flash, Ilaw ng screen, o pareho.')),
           GuideItem(
@@ -213,8 +213,8 @@ const List<GuideSection> guideSections = [
             icon: Icons.warning_amber_rounded,
             title: Bi('Emergency signs', 'Mga emergency na sign'),
             body: Bi(
-              'Emergency signs (like BAGYO, BUHAWI) show a red warning and a red word. If the app is not sure, an orange "Possible emergency sign" box appears: ask the person to sign again, or tap Add it if you are sure.',
-              'Ang mga emergency na sign (gaya ng BAGYO, BUHAWI) ay may pulang babala at pulang salita. Kung hindi sigurado ang app, lalabas ang orange na "Posibleng emergency na sign": ipaulit ang sign, o i-tap ang Idagdag kung sigurado ka.',
+              'Emergency signs (like FIRE, POLICE, EARTHQUAKE, HELP) show a red warning and a red word. If the app is not sure, an orange "Possible emergency sign" box appears: ask the person to sign again, or tap Add it if you are sure.',
+              'Ang mga emergency na sign (gaya ng SUNOG, PULIS, LINDOL, TULONG) ay may pulang babala at pulang salita. Kung hindi sigurado ang app, lalabas ang orange na "Posibleng emergency na sign": ipaulit ang sign, o i-tap ang Idagdag kung sigurado ka.',
             ),
           ),
           GuideItem(
@@ -231,6 +231,11 @@ const List<GuideSection> guideSections = [
             icon: Icons.sign_language_rounded,
             title: Bi('Detected Sign', 'Na-detect na Sign'),
             body: Bi('The sign the app sees right now. Hold the sign steady to add it to the words.', 'Ang sign na nakikita ng app ngayon. Hawakan nang steady ang sign para maidagdag sa mga salita.'),
+          ),
+          GuideItem(
+            icon: Icons.info_rounded,
+            title: Bi('AI note', 'Paalala sa AI'),
+            body: Bi('The app uses AI and can make mistakes. Check important messages.', 'Gumagamit ng AI ang app at maaaring magkamali. I-check ang mahahalagang mensahe.'),
           ),
           GuideItem(
             icon: Icons.chat_bubble_outline_rounded,
@@ -288,12 +293,12 @@ const List<GuideSection> guideSections = [
         items: [
           GuideItem(icon: Icons.volume_up_rounded, title: Bi('Speaker', 'Speaker'), body: Bi('Turns the voice on/off while signs are playing.', 'Ini-on/off ang boses habang nagpe-play ang mga sign.')),
           GuideItem(icon: Icons.sign_language_rounded, title: Bi('Sign List', 'Listahan ng Sign'), body: Bi('Tap the white SIGNS button to browse all signs, then tap play to watch one.', 'I-tap ang puting MGA SIGN button para tingnan ang lahat ng sign at i-tap ang play para panoorin.')),
-          GuideItem(badge: '1.0x', title: Bi('Playback speed', 'Bilis ng play'), body: Bi('Tap to change the speed: 1x, 1.25x, 1.5x, 2x, 3x, 0.5x.', 'I-tap para palitan ang bilis: 1x, 1.25x, 1.5x, 2x, 3x, 0.5x.')),
+          GuideItem(badge: '2x', title: Bi('Playback speed', 'Bilis ng play'), body: Bi('Starts at 2x. Tap to change it: 3x, 0.5x, 1x, 1.25x, 1.5x.', 'Nagsisimula sa 2x. I-tap para palitan: 3x, 0.5x, 1x, 1.25x, 1.5x.')),
           GuideItem(icon: Icons.replay_rounded, title: Bi('Replay', 'Ulitin'), body: Bi('Plays the last sentence again.', 'I-play ulit ang huling pangungusap.')),
           GuideItem(
-            badge: 'ENG',
-            title: Bi('Typing language', 'Wika ng pag-type'),
-            body: Bi('Tap to switch between English (ENG) and Tagalog (TAG) words.', 'I-tap para magpalit sa English (ENG) at Tagalog (TAG) na salita.'),
+            icon: Icons.translate_rounded,
+            title: Bi('Language', 'Wika'),
+            body: Bi('You can type English or Tagalog words. The voice and microphone follow the Language in Settings.', 'Puwedeng mag-type ng English o Tagalog. Ang boses at mikropono ay sumusunod sa Wika sa Settings.'),
           ),
         ],
       ),
@@ -320,7 +325,7 @@ const List<GuideSection> guideSections = [
           GuideItem(
             icon: Icons.menu_book_rounded,
             title: Bi('How to sign', 'Paano i-sign'),
-            body: Bi('Shows the hand shape, palm direction, where to sign, the movement, and tips.', 'Ipinapakita ang hugis ng kamay, harap ng palad, saan isi-sign, ang galaw, at mga tip.'),
+            body: Bi('Shows the hand shape, palm direction, where to sign, the movement, and tips (in Text to FSL). Some signs have only the video.', 'Ipinapakita ang hugis ng kamay, harap ng palad, saan isi-sign, ang galaw, at mga tip (sa Text to FSL). May mga sign na video lang ang mayroon.'),
           ),
           GuideItem(icon: Icons.play_circle_fill_rounded, title: Bi('Play', 'I-play'), body: Bi('Watch the sign video (in Text to FSL).', 'Panoorin ang sign video (sa Text to FSL).')),
         ],
@@ -339,7 +344,7 @@ const List<GuideSection> guideSections = [
         title: Bi('Settings', 'Settings'),
         items: [
           GuideItem(icon: Icons.dark_mode_rounded, title: Bi('Dark Mode', 'Dark Mode'), body: Bi('Switch between light and dark colors.', 'Magpalit sa maliwanag at madilim na kulay.')),
-          GuideItem(icon: Icons.translate_rounded, title: Bi('Language', 'Wika'), body: Bi('Choose English or Tagalog for the app\'s text.', 'Pumili ng English o Tagalog para sa text ng app.')),
+          GuideItem(icon: Icons.translate_rounded, title: Bi('Language', 'Wika'), body: Bi('Choose English or Tagalog for the app\'s text, sign names and voice.', 'Pumili ng English o Tagalog para sa text, pangalan ng sign at boses ng app.')),
           GuideItem(icon: Icons.record_voice_over_rounded, title: Bi('Voice', 'Boses'), body: Bi('Choose a male or female voice for speaking.', 'Pumili ng boses ng lalaki o babae sa pagsasalita.')),
           GuideItem(icon: Icons.help_outline_rounded, title: Bi('App Guide', 'Gabay sa App'), body: Bi('Open this guide again: all of it, or just one screen.', 'Buksan muli ang gabay na ito: lahat, o isang screen lang.')),
           GuideItem(icon: Icons.info_outline_rounded, title: Bi('About, Developers, Terms, Contact Us', 'Tungkol, Developer, Tuntunin, Makipag-ugnayan'), body: Bi('Info about the app and the team, and how to reach us.', 'Impormasyon tungkol sa app at sa team, at paano kami makontak.')),

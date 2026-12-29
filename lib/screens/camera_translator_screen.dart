@@ -250,7 +250,6 @@ const Map<String, String> displayNames = {
   "YOU": "IKAW",
   "YOU'REWELCOME": "WALANG ANUMAN",
   "YOUR": "IYONG",
-  "WALA": "WALA",
   "NONE": "WALA",
   "BACK": "LIKOD",
   "BICYCLE": "BISIKLETA",
@@ -279,6 +278,15 @@ const Map<String, String> displayNames = {
   "VIDEOCALL": "VIDEO CALL",
   "VIDEO": "VIDEO",
   "I-ME": "AKO", // the pronoun; plain "I" is the letter
+  "AIRPLANE": "EROPLANO",
+  "AIRPLANE2": "EROPLANO",
+  "BOAT": "BANGKA",
+  "HOT": "MAINIT",
+  "RAINY": "MAULAN",
+  "SUNNY": "MAARAW",
+  "FAR2": "MALAYO",
+  "PAY2": "MAGBAYAD",
+  "TYPHOON2": "BAGYO",
 };
 // Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
@@ -1252,7 +1260,11 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       _hasLostOrChangedSignSinceConfirm = false;
       _resetHoldLock();
     });
-    if (_isEmergency(m)) _showEmergency(m, unsure: false, confidence: confidence);
+    if (_isEmergency(m)) {
+      _showEmergency(m, unsure: false, confidence: confidence);
+    } else if (_emergencyUnsure) {
+      _dismissEmergency(); // signed again and it was another word
+    }
   }
 
   // ------------------------------------------------------ Emergency signs
@@ -1656,6 +1668,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     if (_isSpeaking) _stopSpeaking();
     setState(() {
       _recognizedWords.clear();
+      _emergencyLabel = null;
       _resetHoldLock();
     });
   }
@@ -1799,6 +1812,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                             children: [
                               _buildEmergencyBanner(),
                               _buildDetectedSignCard(),
+                              _buildAiNote(),
                               _buildRecognizedWordsCard(),
                               const SizedBox(height: 100), // bottom nav clearance
                             ],
@@ -1933,6 +1947,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                           children: [
                             _buildEmergencyBanner(),
                             _buildDetectedSignCard(),
+                            _buildAiNote(),
                             _buildRecognizedWordsCard(),
                           ],
                         ),
@@ -2869,6 +2884,32 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAiNote() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.info_rounded, color: Color(0xFFF59E0B), size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              context.tr(
+                'SALINKAMAY uses AI and can make mistakes.',
+                'Gumagamit ng AI at maaaring magkamali.',
+              ),
+              style: TextStyle(
+                color: _textColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
     );

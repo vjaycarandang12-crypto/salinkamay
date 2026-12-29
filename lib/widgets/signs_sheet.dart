@@ -236,7 +236,6 @@ const Map<String, String> displayNames = {
   "YOU": "IKAW",
   "YOU'REWELCOME": "WALANG ANUMAN",
   "YOUR": "IYONG",
-  "WALA": "WALA",
   "GOODMORNING": "MAGANDANG UMAGA",
   "NONE": "WALA",
   "ALREADY": "NA",
@@ -271,6 +270,15 @@ const Map<String, String> displayNames = {
   "I-ME": "AKO", // the pronoun; plain "I" is the letter
   "IDONTUNDERSTAND": "HINDI KO NAIINTINDIHAN",
   "YOUREWELCOME": "WALANG ANUMAN",
+  "AIRPLANE": "EROPLANO",
+  "AIRPLANE2": "EROPLANO",
+  "BOAT": "BANGKA",
+  "HOT": "MAINIT",
+  "RAINY": "MAULAN",
+  "SUNNY": "MAARAW",
+  "FAR2": "MALAYO",
+  "PAY2": "MAGBAYAD",
+  "TYPHOON2": "BAGYO",
 };
 
 // Video names like "HELLO 2 A" show as "KUMUSTA" (both variants share one list row).
@@ -523,7 +531,6 @@ const Map<String, String> englishNames = {
   "YOU": "YOU",
   "YOU'REWELCOME": "YOU'RE WELCOME",
   "YOUR": "YOUR",
-  "WALA": "NOTHING",
   "NONE": "NONE",
   "ALREADY": "ALREADY",
   "ALWAYS": "ALWAYS",
@@ -557,6 +564,15 @@ const Map<String, String> englishNames = {
   "I-ME": "I", // the pronoun; plain "I" is the letter
   "IDONTUNDERSTAND": "I DON'T UNDERSTAND",
   "YOUREWELCOME": "YOU'RE WELCOME",
+  "AIRPLANE": "AIRPLANE",
+  "AIRPLANE2": "AIRPLANE",
+  "BOAT": "BOAT",
+  "HOT": "HOT",
+  "RAINY": "RAINY",
+  "SUNNY": "SUNNY",
+  "FAR2": "FAR",
+  "PAY2": "PAY",
+  "TYPHOON2": "TYPHOON",
 };
 
 enum _SortMode { az, za, newest }
@@ -684,7 +700,9 @@ const List<(String, String, Set<String>)> _wordCategories = [
 
 // Emergency signs: shown with a red warning in Camera Translator
 const Set<String> emergencyWords = {
-  'BAGYO', 'BUHAWI', 'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'TYPHOON', 'VOLCANICERUPTION',
+  'FIRE', 'POLICE', 'AMBULANCE', 'AMBULANCE2', 'DANGER', 'ACCIDENT',
+  'HELP', 'INEEDHELP',
+  'BAGYO', 'BUHAWI', 'EARTHQUAKE', 'FLOOD', 'LANDSLIDE', 'TYPHOON', 'TYPHOON2', 'VOLCANICERUPTION',
 };
 
 // Tagalog number labels (video names) -> numeric value.

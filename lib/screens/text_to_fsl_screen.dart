@@ -152,7 +152,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       'TRILYON': ['TRILLION'],
       'LIBO': ['THOUSAND'],
       'MILYON': ['MILLION'],
-      'HELLO 2 A': ['HELLO', 'HI'],
+      'HELLO 2 B': ['HELLO', 'HI'],
       'GOOD MORNING': ['GOOD MORNING'],
       'GOOD AFTERNOON': ['GOOD AFTERNOON'],
       'GOOD EVENING': ['GOOD EVENING'],

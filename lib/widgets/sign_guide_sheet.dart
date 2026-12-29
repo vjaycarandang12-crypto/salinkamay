@@ -259,20 +259,6 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final searchUrl =
-        'https://www.youtube.com/results?search_query='
-        '${Uri.encodeQueryComponent('FSL ${widget.display} Filipino Sign Language')}';
-    final links = [
-      ..._links,
-      {
-        'title': context.tr(
-          'Search "${widget.display}" FSL on YouTube',
-          'Hanapin ang "${widget.display}" FSL sa YouTube',
-        ),
-        'url': searchUrl,
-      },
-    ];
-
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.4,
@@ -379,8 +365,8 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
               Text(
                 _info ??
                     context.tr(
-                      'Watch the video above and copy the hand shape, position and movement. Use the links below for more examples.',
-                      'Panoorin ang video sa itaas at gayahin ang hugis, posisyon at galaw ng kamay. Gamitin ang mga link sa ibaba para sa iba pang halimbawa.',
+                      'Watch the video above and copy the hand shape, position and movement.',
+                      'Panoorin ang video sa itaas at gayahin ang hugis, posisyon at galaw ng kamay.',
                     ),
                 style: const TextStyle(
                   color: Colors.white70,
@@ -392,7 +378,7 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
             const SizedBox(height: 16),
 
             // ── video links ──
-            for (final l in links)
+            for (final l in _links)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(
