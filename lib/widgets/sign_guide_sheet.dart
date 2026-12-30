@@ -440,3 +440,110 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
     );
   }
 }
+
+/// Plays one sign's avatar video in a popup (Camera Translator sign list).
+class SignVideoDialog extends StatefulWidget {
+  final String video; // video name in assets/videos/, e.g. "THANK YOU 2 A"
+  final String display;
+
+  const SignVideoDialog({super.key, required this.video, required this.display});
+
+  @override
+  State<SignVideoDialog> createState() => _SignVideoDialogState();
+}
+
+class _SignVideoDialogState extends State<SignVideoDialog> {
+  VideoPlayerController? _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final path = 'assets/videos/${widget.video}.mp4';
+    try {
+      VideoPlayerController c;
+      if (path.contains(' ') || path.contains("'")) {
+        // video_player can't open asset names with spaces; use a temp copy.
+        final name = path.split('/').last.replaceAll(RegExp(r"[ ']"), '_');
+        final file = File('${Directory.systemTemp.path}/fsl_$name');
+        if (!await file.exists()) {
+          final data = await rootBundle.load(path);
+          await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        }
+        c = VideoPlayerController.file(file);
+      } else {
+        c = VideoPlayerController.asset(path);
+      }
+      await c.initialize();
+      await c.setVolume(0);
+      await c.setLooping(true);
+      if (!mounted) {
+        c.dispose();
+        return;
+      }
+      setState(() => _c = c);
+      c.play();
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    return Dialog(
+      backgroundColor: const Color(0xFF0F172A),
+      insetPadding: const EdgeInsets.all(20),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.display,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              ),
+              child: c == null
+                  ? const SizedBox(
+                      height: 200,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : AspectRatio(
+                      aspectRatio: c.value.aspectRatio,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: VideoPlayer(c),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

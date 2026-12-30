@@ -332,7 +332,10 @@ String displayLabel(String l) =>
 // English name of a sign: "HELLO 2 A" -> "HELLO", "LIMA" -> "FIVE".
 String englishLabel(String l) {
   final n = _numberValue(l);
-  if (n != null && n >= 0 && int.tryParse(l.trim()) == null) return _englishNumber(n);
+  if (n != null && n >= 0 && int.tryParse(l.trim()) == null &&
+      !englishNames.containsKey(_nameKey(l))) {
+    return _englishNumber(n);
+  }
   return englishNames[l] ?? englishNames[_nameKey(l)] ?? signVariantBase(l);
 }
 
@@ -342,6 +345,8 @@ String _nameKey(String l) => signVariantBase(l).replaceAll(' ', '');
 // English meaning of each word sign, used when the app language is English.
 const Map<String, String> englishNames = {
   'ABO': 'GRAY', 'AGAHAN': 'BREAKFAST', 'ALAMKO': 'I KNOW', 'ALIN': 'WHICH',
+  'DAAN': 'HUNDRED', 'LIBO': 'THOUSAND', 'MILYON': 'MILLION',
+  'BILYON': 'BILLION', 'TRILYON': 'TRILLION',
   'ANAK': 'CHILD', 'ANO': 'WHAT', 'ANONGGINAGAWAMO': 'WHAT ARE YOU DOING',
   'ANONGPANGALANMO': 'WHAT IS YOUR NAME', 'ARAW': 'DAY', 'ASUL': 'BLUE',
   'ATE': 'OLDER SISTER', 'BAGYO': 'TYPHOON', 'BAKA': 'MAYBE', 'BAKIT': 'WHY',
@@ -663,7 +668,8 @@ const Map<String, String> englishNames = {
   "YELLOW": "YELLOW",
 };
 
-enum _SortMode { az, za, newest }
+// common: checklist order (most-used signs first), numbers in counting order.
+enum _SortMode { common, az }
 
 // Sign list folders, in the order of the FSL sign checklist.
 // [English title, Tagalog title, raw labels]. Words not listed go to Common Words.
@@ -895,7 +901,7 @@ String _englishNumber(int n) {
 // Badge text: numeral for numbers, "#" for million and up, else first letter.
 String _badgeText(String raw, String display) {
   final n = _numberValue(raw);
-  if (n != null) return n >= 1000000 ? '#' : '$n';
+  if (n != null) return n >= 100 ? '#' : '$n';
   return display.length == 1 ? display : display.substring(0, 1);
 }
 
@@ -912,6 +918,34 @@ String _getCategory(String raw) {
 
 // Same key for "GOOD MORNING", "GOODMORNING", "HELLO 2 A", "DON'TKNOW2",
 // "DONT KNOW A": drops variant tags, spaces and punctuation.
+// Position of a sign in its checklist category (lower = more common).
+final Map<String, int> _commonRankCache = {};
+int _commonRank(String raw) =>
+    _commonRankCache.putIfAbsent(raw, () => _findCommonRank(raw));
+
+int _findCommonRank(String raw) {
+  final key = _categoryKey(raw);
+  final en = _categoryKey(englishLabel(raw));
+  for (final c in _wordCategories) {
+    var i = 0;
+    for (final w in c.$3) {
+      final k = _categoryKey(w);
+      if (k == key || k == en) return i;
+      i++;
+    }
+  }
+  return 1 << 20;
+}
+
+// Static (held still) signs: letters except J, Z, Ñ, and numbers 1–9.
+// Everything else is a motion sign.
+bool _isStaticSign(String raw) {
+  final n = _numberValue(raw);
+  if (n != null) return n >= 1 && n <= 9;
+  final l = raw.trim().toUpperCase();
+  return l.length == 1 && RegExp(r'^[A-Z]$').hasMatch(l) && l != 'J' && l != 'Z';
+}
+
 String _categoryKey(String raw) => raw
     .trim()
     .toUpperCase()
@@ -945,6 +979,8 @@ class SignsSheet extends StatefulWidget {
   final List<String>? manifestOrderLabels;
   // Plays a sign in Text to FSL; null hides the play buttons.
   final ValueChanged<String>? onPlay;
+  // False keeps the list open after play (Camera Translator popup video).
+  final bool closeOnPlay;
 
   const SignsSheet({
     super.key,
@@ -952,6 +988,7 @@ class SignsSheet extends StatefulWidget {
     required this.prefs,
     this.manifestOrderLabels,
     this.onPlay,
+    this.closeOnPlay = true,
   });
 
   @override
@@ -960,7 +997,9 @@ class SignsSheet extends StatefulWidget {
 
 class _SignsSheetState extends State<SignsSheet> {
   final TextEditingController _search = TextEditingController();
-  _SortMode _sort = _SortMode.az;
+  _SortMode _sort = _SortMode.common;
+  // null = all signs, true = static only, false = motion only.
+  bool? _staticOnly;
   String _query = '';
   // Category opened from the category list; null = show the categories only.
   String? _openCategory;
@@ -980,7 +1019,12 @@ class _SignsSheetState extends State<SignsSheet> {
             final dot = f.lastIndexOf('.');
             names.add((dot == -1 ? f : f.substring(0, dot)).toUpperCase());
           }
-          if (mounted) setState(() => _withVideo = names);
+          if (mounted) {
+            setState(() {
+              _withVideo = names;
+              _videoCache.clear();
+            });
+          }
         })
         .catchError((_) {});
     _search.addListener(() {
@@ -995,9 +1039,43 @@ class _SignsSheetState extends State<SignsSheet> {
   }
 
   void _play(String raw) {
-    Navigator.pop(context);
+    if (widget.closeOnPlay) Navigator.pop(context);
     widget.onPlay!(raw);
   }
+
+  final Map<String, String?> _videoCache = {};
+
+  // Video name for a list label: the label itself in Text to FSL; in Camera
+  // Translator the model label ("THANKYOU", "WHERE", "5") matched by name,
+  // Tagalog name or Tagalog number word.
+  String? _videoFor(String raw) => _videoCache.putIfAbsent(raw, () {
+        final up = raw.toUpperCase();
+        if (_withVideo.contains(up)) return raw;
+        final n = _numberValue(raw);
+        final names = <String>[
+          up,
+          englishLabel(raw).toUpperCase(),
+          displayLabel(raw).toUpperCase(),
+          if (n != null)
+            ..._tagalogNumbers.entries
+                .where((e) => e.value == n && !e.key.contains(' '))
+                .map((e) => e.key),
+        ];
+        for (final name in names) {
+          for (final v in _withVideo) {
+            if (!signVideoMatches(v, name)) continue;
+            // Skip a video whose own meaning differs (COW -> BAKA = MAYBE).
+            final key = _nameKey(v);
+            if (n == null &&
+                englishNames.containsKey(key) &&
+                englishNames[key] != englishLabel(raw)) {
+              continue;
+            }
+            return v;
+          }
+        }
+        return null;
+      });
 
   void _showGuide(String raw, String display) {
     showModalBottomSheet(
@@ -1036,6 +1114,9 @@ class _SignsSheetState extends State<SignsSheet> {
                     l.toLowerCase().contains(_query),
               )
               .toList();
+    if (_staticOnly != null) {
+      all.retainWhere((l) => _isStaticSign(l) == _staticOnly);
+    }
     // A sign with variants (HELLO 2 A / HELLO 2 B, DRINK / DRINK2) is listed once.
     String key(String l) {
       final k = _categoryKey(l);
@@ -1074,32 +1155,15 @@ class _SignsSheetState extends State<SignsSheet> {
             (a, b) => _shown(a).toUpperCase().compareTo(_shown(b).toUpperCase()),
           );
         }
-      } else if (_sort == _SortMode.za) {
+      } else if (_sort == _SortMode.common) {
         if (isNumber) {
-          list.sort((a, b) {
-            final na = _numberValue(a) ?? 0;
-            final nb = _numberValue(b) ?? 0;
-            return nb.compareTo(na);
-          });
-        } else {
-          list.sort(
-            (a, b) => _shown(b).toUpperCase().compareTo(_shown(a).toUpperCase()),
-          );
-        }
-      } else {
-        // _SortMode.newest
-        if (widget.manifestOrderLabels != null) {
-          final manifestList = widget.manifestOrderLabels!;
-          list.sort((a, b) {
-            final idxA = manifestList.indexOf(a);
-            final idxB = manifestList.indexOf(b);
-            return idxB.compareTo(idxA);
-          });
+          list.sort((a, b) => (_numberValue(a) ?? 0).compareTo(_numberValue(b) ?? 0));
         } else {
           list.sort((a, b) {
-            final ta = widget.prefs.getInt('label_first_seen_$a') ?? 0;
-            final tb = widget.prefs.getInt('label_first_seen_$b') ?? 0;
-            return tb.compareTo(ta);
+            final c = _commonRank(a).compareTo(_commonRank(b));
+            return c != 0
+                ? c
+                : _shown(a).toUpperCase().compareTo(_shown(b).toUpperCase());
           });
         }
       }
@@ -1234,26 +1298,43 @@ class _SignsSheetState extends State<SignsSheet> {
               const SizedBox(height: 10),
 
               // ── sort chips ──
-              Padding(
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
+                    _SortChip(
+                      label: context.tr('Common', 'Karaniwan'),
+                      selected: _sort == _SortMode.common,
+                      onTap: () => setState(() => _sort = _SortMode.common),
+                    ),
+                    const SizedBox(width: 8),
                     _SortChip(
                       label: 'A–Z',
                       selected: _sort == _SortMode.az,
                       onTap: () => setState(() => _sort = _SortMode.az),
                     ),
-                    const SizedBox(width: 8),
+                    // Static / Motion: show only that kind; tap again for all.
+                    Container(
+                      width: 1,
+                      height: 22,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: Colors.white24,
+                    ),
                     _SortChip(
-                      label: 'Z–A',
-                      selected: _sort == _SortMode.za,
-                      onTap: () => setState(() => _sort = _SortMode.za),
+                      label: 'Static',
+                      selected: _staticOnly == true,
+                      onTap: () => setState(
+                        () => _staticOnly = _staticOnly == true ? null : true,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     _SortChip(
-                      label: context.tr('Newest', 'Pinakabago'),
-                      selected: _sort == _SortMode.newest,
-                      onTap: () => setState(() => _sort = _SortMode.newest),
+                      label: 'Motion',
+                      selected: _staticOnly == false,
+                      onTap: () => setState(
+                        () => _staticOnly = _staticOnly == false ? null : false,
+                      ),
                     ),
                   ],
                 ),
@@ -1364,10 +1445,9 @@ class _SignsSheetState extends State<SignsSheet> {
                           final raw = itemMap['raw'] as String;
                           final display = itemMap['display'] as String;
                           // Guide/play only in Text to FSL (onPlay set).
-                          final hasVideo = widget.onPlay != null &&
-                              _withVideo.contains(
-                            raw.toUpperCase(),
-                          );
+                          final video =
+                              widget.onPlay == null ? null : _videoFor(raw);
+                          final hasVideo = video != null;
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -1416,10 +1496,10 @@ class _SignsSheetState extends State<SignsSheet> {
                                           color: Color(0xFF60A5FA),
                                         ),
                                         onPressed: () =>
-                                            _showGuide(raw, display),
+                                            _showGuide(video, display),
                                       ),
                                       if (widget.onPlay != null &&
-                                          _variantCount(raw) == 1)
+                                          _variantCount(video) == 1)
                                         IconButton(
                                           tooltip: context.tr('Play', 'I-play'),
                                           icon: const Icon(
@@ -1427,12 +1507,12 @@ class _SignsSheetState extends State<SignsSheet> {
                                             color: Color(0xFF2B6BFF),
                                             size: 30,
                                           ),
-                                          onPressed: () => _play(raw),
+                                          onPressed: () => _play(video),
                                         ),
                                     ],
                                   ),
                             onTap: hasVideo
-                                ? () => _showGuide(raw, display)
+                                ? () => _showGuide(video, display)
                                 : null,
                           );
                         },

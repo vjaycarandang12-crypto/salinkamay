@@ -413,6 +413,20 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
         t('Tap the white SIGNS button at the top to read the sign list first. Type the word with the correct spelling, or it will not match a sign.',
             'Pindutin ang puting MGA SIGN button sa itaas para basahin muna ang sign list. I-type nang tama ang spelling, kung hindi ay hindi ito tutugma sa sign.')
       ),
+      (
+        Icons.mic_rounded,
+        const Color(0xFFF472B6),
+        t('Speak instead of typing', 'Magsalita sa halip na mag-type'),
+        t('Tap the mic and say the sentence. It becomes text and the avatar signs it.',
+            'Pindutin ang mic at sabihin ang pangungusap. Magiging text ito at ime-sign ng avatar.')
+      ),
+      (
+        Icons.slow_motion_video_rounded,
+        const Color(0xFF60A5FA),
+        t('Speed and replay', 'Bilis at ulitin'),
+        t('Tap 1x to make the avatar slower or faster, and the replay button to watch it again.',
+            'Pindutin ang 1x para bumagal o bumilis ang avatar, at ang replay button para panoorin ulit.')
+      ),
     ];
     return showDialog<void>(
       context: context,
@@ -1173,8 +1187,8 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       backgroundColor: isDark ? _darkBg : Colors.white,
       resizeToAvoidBottomInset: true,
       appBar: AppHeader(
-        title: 'Text to FSL',
-        subtitle: 'Filipino Sign Language',
+        title: context.tr('Text to FSL', 'Text sa FSL'),
+        subtitle: context.tr('Filipino Sign Language', 'Wikang Senyas ng Pilipino'),
         gradient: isDark ? AppTheme.darkGradient : AppTheme.blueGradient,
         onBack: () {
           if (Navigator.canPop(context)) {
@@ -1227,7 +1241,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                     spacing: 10,
                     children: [
                   _buildControlButton(
-                    label: 'Playback speed',
+                    label: context.tr('Playback speed', 'Bilis ng pag-play'),
                     onPressed: _cyclePlaybackSpeed,
                     child: Text(
                       _speedLabel,
@@ -1239,7 +1253,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
                     ),
                   ),
                   _buildControlButton(
-                    label: 'Replay animation',
+                    label: context.tr('Replay animation', 'Ulitin ang animation'),
                     onPressed: _replaySequence,
                     child: const Icon(
                       Icons.replay_rounded,
