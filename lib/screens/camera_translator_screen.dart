@@ -410,6 +410,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
   bool _showHand = true;
   bool _showFace = true;
   bool _isCameraEnabled = true;
+  // True while the signs list is open: detection is paused.
+  bool _signsListOpen = false;
 
   // Recognized chips (a letter, a word, or ' ' for a space)
   final List<String> _recognizedWords = [];
@@ -472,36 +474,34 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         if (_isNativeCameraActive) {
           _startListeningToPredictions();
         }
-        _showHandSkeletonTip();
       });
     });
-  }
-
-  // Reminder each time the translator opens: signs are only read when the
-  // hand skeleton (lines and dots) is drawn on the hands.
-  void _showHandSkeletonTip() {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 5),
-        content: Row(children: [
-          const Icon(Icons.back_hand_rounded, color: Colors.white),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(_t(
-              'Make sure the hand skeleton (lines and dots) is on your hands before signing.',
-              'Siguraduhing nasa kamay mo ang hand skeleton (linya at tuldok) bago mag-sign.',
-            )),
-          ),
-        ]),
-      ));
   }
 
   Future<void> _showDetectionGuide() {
     // (icon, color, short title, one-line text)
     final items = <(IconData, Color, String, String)>[
+      (
+        Icons.back_hand_rounded,
+        const Color(0xFF60A5FA),
+        _t('HAND SKELETON', 'HAND SKELETON'),
+        _t('Make sure the **hand skeleton (lines and dots)** is **on your hands** before signing.',
+            'Siguraduhing **nasa kamay mo** ang **hand skeleton (linya at tuldok)** bago mag-sign.')
+      ),
+      (
+        Icons.wb_sunny_rounded,
+        const Color(0xFFFDE047),
+        _t('PLACE AND LIGHTING', 'LUGAR AT ILAW'),
+        _t('Use a **bright place** with light **in front of you**, not behind. A **plain background** works best. In the dark, turn on the **flash**.',
+            'Gumamit ng **maliwanag na lugar** na may ilaw **sa harap mo**, hindi sa likod. Mas maganda ang **simpleng background**. Kapag madilim, buksan ang **flash**.')
+      ),
+      (
+        Icons.person_rounded,
+        const Color(0xFF2DD4BF),
+        _t('DISTANCE', 'LAYO'),
+        _t('Stay about **an arm\'s length** away so your **head, chest and both hands** fit in the camera. Only **one person** should be in the camera.',
+            'Lumayo nang mga **isang braso** para kita sa camera ang **ulo, dibdib at dalawang kamay**. **Isang tao lang** dapat ang nasa camera.')
+      ),
       (
         Icons.pan_tool_alt_rounded,
         const Color(0xFF38BDF8),
@@ -513,8 +513,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         Icons.waving_hand_rounded,
         const Color(0xFFFBBF24),
         _t('MOTION SIGN', 'MOTION NA SIGN'),
-        _t('Words and phrases. **Start with your hands still**, then **do the whole sign** at normal speed. When you **stop and rest your hands** or **completely hide your hands**, the app reads the **whole motion** as **one word**. Keep your **hands in the camera** while signing, and **pause briefly** before the next word.',
-            'Salita at parirala. **Magsimula nang steady ang kamay**, tapos **gawin ang buong sign** sa normal na bilis. Kapag **tumigil at ipinahinga ang kamay** o **itinago nang buo ang kamay**, babasahin ang **buong galaw** bilang **isang salita**. Panatilihing **kita ang kamay sa camera** habang nagsa-sign, at **huminto sandali** bago ang susunod na salita.')
+        _t('Words and phrases. **Start with your hands still**, then **do the whole sign** at normal speed. When you **stop and rest your hands** or **completely hide your hands**, the app reads the **whole motion** as **one word**. Keep your **hands in the camera** while signing, and **pause briefly** before the next word. Letters **J, Z, Ñ** and some numbers also move, so they are read as motion signs.',
+            'Salita at parirala. **Magsimula nang steady ang kamay**, tapos **gawin ang buong sign** sa normal na bilis. Kapag **tumigil at ipinahinga ang kamay** o **itinago nang buo ang kamay**, babasahin ang **buong galaw** bilang **isang salita**. Panatilihing **kita ang kamay sa camera** habang nagsa-sign, at **huminto sandali** bago ang susunod na salita. Gumagalaw rin ang mga letrang **J, Z, Ñ** at ilang numero, kaya binabasa ang mga ito bilang motion sign.')
       ),
       (
         Icons.tune_rounded,
@@ -522,13 +522,6 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         _t('S/M BUTTON', 'S/M BUTTON'),
         _t('S/M = both. S = static only. M = motion only. Tap to switch, hold for details.',
             'S/M = dalawa. S = static lang. M = motion lang. Pindutin para magpalit, pindutin nang matagal para sa detalye.')
-      ),
-      (
-        Icons.priority_high_rounded,
-        const Color(0xFFFB7185),
-        _t('Careful', 'Ingat'),
-        _t('Some letters (J, Z, Ñ) and numbers also move. They are read as motion signs.',
-            'May mga letra (J, Z, Ñ) at numero na gumagalaw rin. Binabasa ang mga ito bilang motion sign.')
       ),
       (
         Icons.sign_language_rounded,
@@ -909,6 +902,7 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     _predictionSubscription = _predictionChannel
         .receiveBroadcastStream()
         .listen((event) {
+          if (_signsListOpen) return;
           if (event is Map) {
             final motion = event['motion'] as String?;
             if (motion != null && motion.isNotEmpty) {
@@ -2837,12 +2831,41 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
       }
     }
     if (!context.mounted) return;
-    showModalBottomSheet(
+    // Stop detecting while the list is open; resume when it closes.
+    final pauseCamera = _isCameraEnabled;
+    setState(() => _signsListOpen = true);
+    if (pauseCamera) {
+      try {
+        await _nativeChannel.invokeMethod('toggleCameraActiveState');
+      } catch (_) {}
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SignsSheet(labels: allLabels, prefs: prefs),
+      builder: (_) => SignsSheet(
+        labels: allLabels,
+        prefs: prefs,
+        // Play shows the sign's avatar video in a popup; the list stays open.
+        closeOnPlay: false,
+        onPlay: (video) => showDialog(
+          context: context,
+          builder: (_) => SignVideoDialog(
+            video: video,
+            display: _isEnglish
+                ? (englishNames[video] ?? englishLabel(video))
+                : displayLabel(video),
+          ),
+        ),
+      ),
     );
+    if (pauseCamera) {
+      try {
+        await _nativeChannel.invokeMethod('toggleCameraActiveState');
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _signsListOpen = false);
   }
 
   static Future<List<String>> _loadAllLabels() async {
