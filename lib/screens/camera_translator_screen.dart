@@ -472,8 +472,31 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
         if (_isNativeCameraActive) {
           _startListeningToPredictions();
         }
+        _showHandSkeletonTip();
       });
     });
+  }
+
+  // Reminder each time the translator opens: signs are only read when the
+  // hand skeleton (lines and dots) is drawn on the hands.
+  void _showHandSkeletonTip() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        content: Row(children: [
+          const Icon(Icons.back_hand_rounded, color: Colors.white),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(_t(
+              'Make sure the hand skeleton (lines and dots) is on your hands before signing.',
+              'Siguraduhing nasa kamay mo ang hand skeleton (linya at tuldok) bago mag-sign.',
+            )),
+          ),
+        ]),
+      ));
   }
 
   Future<void> _showDetectionGuide() {
