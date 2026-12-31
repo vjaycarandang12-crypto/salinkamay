@@ -1015,7 +1015,7 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       try {
         // video_player can't open asset names with spaces (e.g. "ISANG MILYON.mp4"),
         // so play those from a temp-file copy instead.
-        nextController = assetPath.contains(' ')
+        nextController = assetPath.contains(RegExp('[ Ñ]'))
             ? VideoPlayerController.file(await _assetToTempFile(assetPath))
             : VideoPlayerController.asset(assetPath);
         await nextController.initialize();

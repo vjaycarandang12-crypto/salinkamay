@@ -325,7 +325,7 @@ const Map<String, String> displayNames = {
   "SLIPPER": "TSINELAS",
   "STOMACH": "TIYAN",
   "TEETH": "NGIPIN",
-  "TSHIRT": "T-SHIRT",
+  "TSHIRT": "SHIRT",
   "UNIFORM": "UNIPORME",
   "VENDOR": "TINDERO",
   "VIOLET": "LILA",

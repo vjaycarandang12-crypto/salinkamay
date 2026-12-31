@@ -128,7 +128,7 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
     for (final videoPath in videoPaths) {
       try {
         // video_player can't open asset names with spaces; use a temp copy.
-        final c = videoPath.contains(' ')
+        final c = videoPath.contains(RegExp('[ Ñ]'))
             ? VideoPlayerController.file(await _assetToTempFile(videoPath))
             : VideoPlayerController.asset(videoPath);
         await c.initialize();
@@ -465,7 +465,7 @@ class _SignVideoDialogState extends State<SignVideoDialog> {
     final path = 'assets/videos/${widget.video}.mp4';
     try {
       VideoPlayerController c;
-      if (path.contains(' ') || path.contains("'")) {
+      if (path.contains(RegExp("[ 'Ñ]"))) {
         // video_player can't open asset names with spaces; use a temp copy.
         final name = path.split('/').last.replaceAll(RegExp(r"[ ']"), '_');
         final file = File('${Directory.systemTemp.path}/fsl_$name');
