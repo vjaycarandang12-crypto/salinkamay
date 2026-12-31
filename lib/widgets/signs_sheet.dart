@@ -238,7 +238,6 @@ const Map<String, String> displayNames = {
   "YOUR": "IYONG",
   "GOODMORNING": "MAGANDANG UMAGA",
   "NONE": "WALA",
-  "ALREADY": "NA",
   "ALWAYS": "PALAGI",
   "DONTKNOW": "HINDI ALAM",
   "BACK": "LIKOD",
@@ -323,6 +322,7 @@ const Map<String, String> displayNames = {
   "VIOLET": "LILA",
   "WHITE": "PUTI",
   "YELLOW": "DILAW",
+  "MESSAGE": "MENSAHE",
 };
 
 // Video names like "HELLO 2 A" show as "KUMUSTA" (both variants share one list row).
@@ -581,7 +581,6 @@ const Map<String, String> englishNames = {
   "YOU'REWELCOME": "YOU'RE WELCOME",
   "YOUR": "YOUR",
   "NONE": "NONE",
-  "ALREADY": "ALREADY",
   "ALWAYS": "ALWAYS",
   "DONTKNOW": "DON'T KNOW",
   "BACK": "BACK",
@@ -666,6 +665,7 @@ const Map<String, String> englishNames = {
   "VIOLET": "VIOLET",
   "WHITE": "WHITE",
   "YELLOW": "YELLOW",
+  "MESSAGE": "MESSAGE",
 };
 
 // common: checklist order (most-used signs first), numbers in counting order.
@@ -743,7 +743,7 @@ const List<(String, String, Set<String>)> _wordCategories = [
     'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY',
     'SUNDAY', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY',
     'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER', 'DAY', 'WEEK',
-    'MONTH', 'YEAR', 'TODAY', 'TOMORROW', 'YESTERDAY',
+    'MONTH', 'YEAR', 'TODAY', 'TOMORROW', 'YESTERDAY', 'ALWAYS',
     'ARAW', 'LINGGO', 'BUWAN', 'TAON', 'ISANGBUWAN', 'ISANGLINGGO',
     'ISANGTAON', 'DALAWANGBUWAN', 'DALAWANGLINGGO', 'DALAWANGTAON',
     'TATLONGBUWAN', 'TATLONGTAON',
@@ -757,7 +757,7 @@ const List<(String, String, Set<String>)> _wordCategories = [
     'OUTSIDE',
   }),
   ('Money and Shopping', 'Pera at Pamimili', {
-    'PAY', 'SELL', 'PRICE', 'CHEAP', 'EXPENSIVE', 'PESO', 'FREE',
+    'PAY', 'SELL', 'PRICE', 'CHEAP', 'EXPENSIVE', 'FREE',
   }),
   ('Technology', 'Teknolohiya', {
     'PHONE', 'INTERNET', 'WIFI', 'WI-FI', 'COMPUTER', 'CAMERA', 'VIDEO',
@@ -784,7 +784,7 @@ const List<(String, String, Set<String>)> _wordCategories = [
     'SHIRT', 'TSHIRT', 'PANTS', 'DRESS', 'SHOES', 'SLIPPERS', 'SLIPPER', 'HAT', 'UNIFORM',
   }),
   ('Animals', 'Mga Hayop', {
-    'DOG', 'CAT', 'CHICKEN', 'BIRD', 'PIG', 'COW', 'FISH', 'CARABAO',
+    'DOG', 'CAT', 'CHICKEN', 'BIRD', 'COW', 'FISH', 'CARABAO',
   }),
   ('Jobs', 'Mga Trabaho', {
     'FARMER', 'FISHERMAN', 'DRIVER', 'COOK', 'CARPENTER', 'VENDOR',
@@ -937,11 +937,11 @@ int _findCommonRank(String raw) {
   return 1 << 20;
 }
 
-// Static (held still) signs: letters except J, Z, Ñ, and numbers 1–9.
+// Static (held still) signs: letters except J, Z, Ñ, and numbers 0–9.
 // Everything else is a motion sign.
 bool _isStaticSign(String raw) {
   final n = _numberValue(raw);
-  if (n != null) return n >= 1 && n <= 9;
+  if (n != null) return n >= 0 && n <= 9;
   final l = raw.trim().toUpperCase();
   return l.length == 1 && RegExp(r'^[A-Z]$').hasMatch(l) && l != 'J' && l != 'Z';
 }

@@ -187,7 +187,6 @@ class _TextToFslScreenState extends State<TextToFslScreen> {
       'LATER A': ['LATER'],
       'MONEY': ['MONEY'],
       'NOT YET': ['NOT YET'],
-      'ALREADY': ['ALREADY'],
       'ALWAYS': ['ALWAYS'],
       'NEVER': ['NEVER'],
       'BECAUSE': ['BECAUSE'],

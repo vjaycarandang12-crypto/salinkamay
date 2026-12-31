@@ -7,6 +7,7 @@ import 'package:salinkamay/utils/app_theme.dart';
 import 'package:salinkamay/widgets/custom_bottom_nav.dart';
 import 'package:salinkamay/widgets/face_overlay.dart';
 import 'package:salinkamay/widgets/hand_overlay.dart';
+import 'package:salinkamay/widgets/same_sign_dialog.dart';
 import 'package:salinkamay/widgets/sign_guide_sheet.dart';
 import 'package:salinkamay/widgets/signs_list_button.dart';
 import 'package:salinkamay/widgets/signs_sheet.dart';
@@ -25,6 +26,7 @@ const double UNRECOGNIZED_CONFIDENCE = 0.40; // rejected motion below this = "no
 
 const ambiguousGroups = [
   ['V', '2'],
+  ['O', '0'],
 ];
 
 const Map<String, String> displayNames = {
@@ -331,6 +333,8 @@ const Map<String, String> displayNames = {
   "VIOLET": "LILA",
   "WHITE": "PUTI",
   "YELLOW": "DILAW",
+  "ALWAYS": "PALAGI",
+  "MESSAGE": "MENSAHE",
 };
 // Numbers stay as digits on screen but are spoken as Tagalog words, e.g. 27 -> dalawampu't pito
 const List<String> _tagalogOnes = [
@@ -1074,72 +1078,18 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
     if (_isEmergency(chosenLabel)) _showEmergency(chosenLabel, unsure: false);
   }
 
-  void _showAmbiguousPopup(List<String> group) {
+  Future<void> _showAmbiguousPopup(List<String> group) async {
     _isAmbiguousPopupOpen = true;
-    showDialog<void>(
+    final chosen = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) {
-        return PopScope(
-          canPop: false,
-          child: Dialog(
-            backgroundColor: const Color(0xFF1E293B),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.tr('Select Sign', 'Pumili ng Sign'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 16,
-                    runSpacing: 16,
-                    children: group.map((lbl) {
-                      return ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2B6BFF),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 16,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                          _isAmbiguousPopupOpen = false;
-                          _addAmbiguousChoice(lbl);
-                        },
-                        child: Text(
-                          displayLabel(lbl),
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => PopScope(
+        canPop: false,
+        child: SameSignDialog(group: group, dark: _isDarkUi),
+      ),
     );
+    _isAmbiguousPopupOpen = false;
+    if (chosen != null && mounted) _addAmbiguousChoice(chosen);
   }
 
   void _handlePrediction(String? letter, double? confidence) {
@@ -2876,7 +2826,8 @@ class _CameraTranslatorScreenState extends State<CameraTranslatorScreen>
             .map((e) => e.toString().trim())
             .where((e) => e.isNotEmpty)
             .toList();
-        if (labels.isNotEmpty) return labels;
+        // 0 has no model label of its own: it is the same hand shape as O.
+        if (labels.isNotEmpty) return {...labels, '0'}.toList();
       }
     } catch (e) {
       debugPrint("Error calling getAllLabels: $e");

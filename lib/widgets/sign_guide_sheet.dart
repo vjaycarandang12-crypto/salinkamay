@@ -122,7 +122,9 @@ class _SignGuideSheetState extends State<SignGuideSheet> {
           videoPaths.add(p);
         }
       }
-      videoPaths.sort();
+      // By name without ".mp4", so FAST comes before FAST B.
+      String stem(String p) => p.substring(0, p.lastIndexOf('.'));
+      videoPaths.sort((a, b) => stem(a).compareTo(stem(b)));
     } catch (_) {}
 
     for (final videoPath in videoPaths) {
