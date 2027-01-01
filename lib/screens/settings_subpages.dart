@@ -125,7 +125,7 @@ class AboutPage extends StatelessWidget {
           ),
           InfoCard(
             title: context.tr('About the AI Model', 'Tungkol sa AI Model'),
-            content: context.tr('SALINKAMAY uses MediaPipe to track your hands and face from the camera, then two AI models read the signs:\n• Static model: recognizes 33 letters and numbers from a single hand pose.\n• Motion model: recognizes 272 moving signs from a short clip of hand movement, and where the hands are near the face and body.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.\n\nThe AI can make mistakes, so check important messages.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang iyong kamay at mukha mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 33 letra at numero mula sa isang hand pose.\n• Motion model: nakikilala ang 272 sign na may galaw mula sa maikling clip ng galaw ng kamay, at kung nasaan ang kamay sa mukha at katawan.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.\n\nMaaaring magkamali ang AI, kaya i-check ang mahahalagang mensahe.'),
+            content: context.tr('SALINKAMAY uses MediaPipe to track your hands and face from the camera, then two AI models read the signs:\n• Static model: recognizes 34 letters and numbers from a single hand pose (O and 0 look the same, so the app asks which one).\n• Motion model: recognizes 273 moving signs from a short clip of hand movement, and where the hands are near the face and body.\nBoth models were trained on FSL data recorded by Team SALINKAMAY.\n\nThe AI can make mistakes, so check important messages.', 'Gumagamit ang SALINKAMAY ng MediaPipe para sundan ang iyong kamay at mukha mula sa camera, at dalawang AI model ang bumabasa ng mga sign:\n• Static model: nakikilala ang 34 letra at numero mula sa isang hand pose (magkapareho ang O at 0, kaya itatanong ng app kung alin).\n• Motion model: nakikilala ang 273 sign na may galaw mula sa maikling clip ng galaw ng kamay, at kung nasaan ang kamay sa mukha at katawan.\nAng dalawang model ay sinanay gamit ang FSL data na nirekord ng Team SALINKAMAY.\n\nMaaaring magkamali ang AI, kaya i-check ang mahahalagang mensahe.'),
             icon: Icons.psychology_outlined,
             actions: const [Icon(Icons.memory_rounded, color: Colors.grey, size: 20)],
           ),
@@ -186,7 +186,7 @@ class DevelopersPage extends StatelessWidget {
           _buildAdviserCard(context, 'IAN TITUS F. RAMONES', 'Technical Adviser', 'BSIT CPT Program Chairperson', 'assets/images/ramones.jpg', Icons.engineering_rounded),
           _buildAdviserCard(context, 'IMELDA A. TANGALIN, DPM, Ph.D.', 'Research Adviser', 'SLSU Gumaca Campus Director', 'assets/images/tangalin.jpg', Icons.menu_book_rounded),
           const SizedBox(height: 20),
-          Center(child: Text(context.tr('Last updated: December 30, 2026', 'Huling update: December 30, 2026'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
+          Center(child: Text(context.tr('Last updated: January 1, 2027', 'Huling update: January 1, 2027'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
         ],
       ),
     );
@@ -346,7 +346,7 @@ class TermsAndConditionsPage extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              context.tr('Effective Date: July 20, 2026\nLast Updated: December 30, 2026', 'Petsa ng Bisa: July 20, 2026\nHuling Update: December 30, 2026'),
+              context.tr('Effective Date: January 1, 2027\nLast Updated: January 1, 2027', 'Petsa ng Bisa: January 1, 2027\nHuling Update: January 1, 2027'),
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),

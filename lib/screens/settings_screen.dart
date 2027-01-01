@@ -188,7 +188,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(context.tr('Version 1.0\nLast Updated: December 30, 2026', 'Bersyon 1.0\nHuling Update: December 30, 2026'),
+                  Text(context.tr('Version 1.0\nLast Updated: January 1, 2027', 'Bersyon 1.0\nHuling Update: January 1, 2027'),
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
